@@ -1,0 +1,41 @@
+# Flipper One × Raspberry Pi Plymouth theme
+# Background artwork scales to the active display resolution.
+
+Window.SetBackgroundTopColor(0.0, 0.0, 0.0);
+Window.SetBackgroundBottomColor(0.0, 0.0, 0.0);
+
+screen_width = Window.GetWidth();
+screen_height = Window.GetHeight();
+
+background_image = Image("background.png");
+background_sprite = Sprite(background_image);
+background_sprite.SetImage(background_image.Scale(screen_width, screen_height));
+background_sprite.SetPosition(0, 0, -100);
+
+# Match the progress bar's inner rectangle in the artwork.
+bar_x = screen_width * 0.0658;
+bar_y = screen_height * 0.8863;
+bar_width = screen_width * 0.8636;
+bar_height = screen_height * 0.0117;
+
+progress_image = Image("progress-fill.png");
+progress_sprite = Sprite();
+progress_sprite.SetImage(progress_image.Scale(1, bar_height));
+progress_sprite.SetPosition(bar_x, bar_y, 10);
+
+fun boot_progress_callback(duration, progress)
+{
+    if (progress < 0.0)
+        progress = 0.0;
+    if (progress > 1.0)
+        progress = 1.0;
+
+    current_width = bar_width * progress;
+    if (current_width < 1)
+        current_width = 1;
+
+    progress_sprite.SetImage(progress_image.Scale(current_width, bar_height));
+    progress_sprite.SetPosition(bar_x, bar_y, 10);
+}
+
+Plymouth.SetBootProgressFunction(boot_progress_callback);

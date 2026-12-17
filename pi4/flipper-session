@@ -1,0 +1,124 @@
+#!/bin/bash
+# Flipper UI session: boot menu -> chosen environment -> back to the menu.
+# Started by LightDM as the desktop user, inside an X session on the DSI panel.
+URL=http://127.0.0.1:8899
+UI_W=1024; UI_H=600
+KODI_EXIT_WAIT=15  # seconds Kodi may take to quit after it stopped
+LOAD_TIMEOUT=40    # seconds for the menu to appear before the browser is restarted
+DATA_DIR="$HOME/.cache/flipper-ui-chromium"
+mode=auto          # 'auto' = countdown (first start only), 'menu' = no countdown
+failures=0
+ui_pid=; wm_pid=
+
+log() { logger -t flipper-session "$*"; }
+
+stop_ui() {
+    if [ -n "$ui_pid" ]; then
+        kill "$ui_pid" 2>/dev/null
+        for _ in $(seq 1 25); do kill -0 "$ui_pid" 2>/dev/null || break; sleep 0.2; done
+        kill -9 "$ui_pid" 2>/dev/null
+        wait "$ui_pid" 2>/dev/null
+    fi
+    [ -n "$wm_pid" ] && kill "$wm_pid" 2>/dev/null && wait "$wm_pid" 2>/dev/null
+    ui_pid=; wm_pid=
+}
+trap 'stop_ui; exit 0' TERM HUP INT
+
+claim() { curl -s -m 2 -X POST "$URL/api/session/claim" 2>/dev/null; }
+
+wait_for_server() {
+    for _ in $(seq 1 60); do
+        curl -s -m 1 -o /dev/null "$URL/api/version" && return 0
+        sleep 0.5
+    done
+    return 1
+}
+
+hdmi_output() { xrandr --query | awk '/^HDMI[^ ]* connected/ {print $1; exit}'; }
+
+show_panel() {     # DSI panel only
+    local h; h=$(hdmi_output)
+    xrandr --output DSI-1 --primary --auto ${h:+--output "$h" --off}
+}
+
+start_ui() {
+    show_panel
+    xset s off -dpms 2>/dev/null
+    xfwm4 --compositor=off >/dev/null 2>&1 & wm_pid=$!
+    chromium --kiosk --no-first-run --noerrdialogs --disable-infobars \
+        --disable-pinch --overscroll-history-navigation=0 \
+        --disable-session-crashed-bubble --password-store=basic \
+        --autoplay-policy=no-user-gesture-required \
+        --window-position=0,0 --window-size=$UI_W,$UI_H \
+        --user-data-dir="$DATA_DIR" "$URL/?boot=$mode" >/dev/null 2>&1 & ui_pid=$!
+}
+
+run_kodi() {
+    # Use the TV when one is plugged in, otherwise the built-in panel.
+    local h; h=$(hdmi_output)
+    [ -n "$h" ] && xrandr --output "$h" --primary --auto --output DSI-1 --off
+    # Kodi can hang after "Application stopped" while add-on scripts refuse
+    # to end. Watch its log and stop it, with kodi-standalone (which would
+    # restart a killed Kodi), when it has not quit KODI_EXIT_WAIT s later.
+    local klog="$HOME/.kodi/temp/kodi.log" stopped=
+    [ -f "$klog" ] && mv -f "$klog" "$HOME/.kodi/temp/kodi.old.log"   # Kodi does this too
+    setsid kodi-standalone & local kpid=$!
+    while kill -0 "$kpid" 2>/dev/null; do
+        if [ -z "$stopped" ] && grep -q 'Application stopped' "$klog" 2>/dev/null; then
+            stopped=$SECONDS
+        fi
+        if [ -n "$stopped" ] && [ $((SECONDS - stopped)) -ge "$KODI_EXIT_WAIT" ]; then
+            log "kodi still running ${KODI_EXIT_WAIT}s after it stopped, ending it"
+            kill -TERM -- "-$kpid" 2>/dev/null
+            for _ in $(seq 1 15); do kill -0 "$kpid" 2>/dev/null || break; sleep 0.2; done
+            kill -KILL -- "-$kpid" 2>/dev/null
+            break
+        fi
+        sleep 1
+    done
+    wait "$kpid" 2>/dev/null
+    show_panel
+}
+
+while true; do
+    choice=
+    if wait_for_server; then
+        curl -s -m 2 -X POST "$URL/api/session/ui-starting"
+        start_ui
+        started=$SECONDS; loaded=
+        while kill -0 "$ui_pid" 2>/dev/null; do
+            choice=$(claim)
+            [ -n "$choice" ] && break
+            if [ -z "$loaded" ]; then
+                if [ "$(curl -s -m 2 "$URL/api/session/ui-loaded")" = 1 ]; then
+                    loaded=1
+                    log "menu visible after $((SECONDS - started))s"
+                elif [ $((SECONDS - started)) -ge $LOAD_TIMEOUT ]; then
+                    log "menu did not load in ${LOAD_TIMEOUT}s"
+                    break
+                fi
+            fi
+            sleep 0.4
+        done
+        stop_ui
+    else
+        log "UI server did not answer"
+    fi
+
+    if [ -z "$choice" ]; then
+        failures=$((failures + 1))
+        log "UI ended without a choice ($failures)"
+        if [ "$failures" -lt 3 ]; then sleep 1; continue; fi
+        log "falling back to the desktop"
+        choice=kali
+    fi
+    failures=0
+    mode=menu
+    log "starting $choice"
+    case "$choice" in
+        kodi) run_kodi ;;
+        *)    startxfce4 ;;
+    esac
+    log "$choice ended"
+    sleep 1
+done

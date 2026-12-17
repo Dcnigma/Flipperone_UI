@@ -1,0 +1,17 @@
+[Unit]
+Description=Flipper UI server (boot menu and device API)
+Before=lightdm.service
+
+[Service]
+Type=simple
+WorkingDirectory=@REPO@/fake-flipctl2
+ExecStart=/usr/bin/node server.js
+# The server runs as root without a login, so keep it off the network.
+# Use 0.0.0.0 to open the UI from another computer.
+Environment=FLIPPER_BIND=127.0.0.1
+StateDirectory=flipper-ui
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

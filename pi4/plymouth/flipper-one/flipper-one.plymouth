@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Flipper One Raspberry Pi
+Description=Amber pixel-art Flipper One boot splash for Raspberry Pi
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/flipper-one
+ScriptFile=/usr/share/plymouth/themes/flipper-one/flipper-one.script

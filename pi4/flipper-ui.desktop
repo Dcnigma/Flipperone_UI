@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Flipper UI
+Comment=Boot menu for Kali and Kodi
+Exec=/usr/local/bin/flipper-session
+TryExec=/usr/local/bin/flipper-session
+Type=Application

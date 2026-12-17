@@ -1,0 +1,111 @@
+# Flipper One UI on a Raspberry Pi 4
+
+A DIY take on the **Flipper One** interface, running on a Raspberry Pi 4 with
+Kali Linux and a 7" touchscreen. It boots into a pixel-art, amber-on-black UI
+(256 x 144, drawn 4x on a 1024 x 600 panel) with a boot menu that starts the
+Flipper One UI, the Kali desktop or Kodi.
+
+> Unofficial fan project, not made by or affiliated with Flipper Devices.
+> It builds on their open [flipperone-testing](https://github.com/flipperdevices/flipperone-testing)
+> repository (the `fake-flipctl2` UI and the test scripts, see [TESTING.md](TESTING.md)).
+
+## Hardware
+
+- Raspberry Pi 4 (4 GB) with Kali Linux (arm64)
+- 7" 1024 x 600 DSI touchscreen (Goodix)
+- A game controller (a DualShock 4 / PS5-style pad works), or a keyboard
+- Optional: USB Ethernet adapter, GPS receiver, Wi-Spy, USB camera and
+  microphone, a 4G modem or a phone for USB tethering, a UPS hat
+
+## What it does
+
+**Boot menu** - starts the Flipper One UI, the Kali desktop (Xfce) or Kodi,
+with a default that starts after a countdown. Leaving Kali or Kodi brings the
+menu back.
+
+**Main page** - power state (5 V OK / low / USB overload), CPU temperature,
+network connections with IPv4 and IPv6.
+
+**Apps**, grouped:
+
+| Group | Apps |
+|---|---|
+| Network | Nmap, Network traffic, Network bridge |
+| Wireless | Wi-Fi monitor, Bluetooth, Spectrum (Wi-Spy), Wall of Flippers, Flipper remote |
+| GPS | Wardriving, Satellites |
+| Media | Internet radio, Camera, Voice recorder, Walkie Talkie, TV Media Box |
+
+**Files** - two panes for copying and moving, rename, delete, new folder, a
+text editor, USB sticks (mount and eject; Mac disks read-only), network
+folders (SMB), and an Admin switch for system folders.
+
+**Network** - Wi-Fi, Ethernet, routing info with a connection check, 4G modem
+or a phone shared over USB (iPhone and Android).
+
+**Settings** - System info, Battery / power info, Disk info (SD card, USB
+sticks, network folders), Update (from a git repository you choose),
+Reboot.
+
+## Controls
+
+| Controller | Keyboard | Does |
+|---|---|---|
+| D-pad | Arrow keys | Move |
+| Cross | Enter / K | OK |
+| Circle | Backspace / Esc / N | Back |
+| Triangle | B | Main action of a screen |
+| Square | X | Edit / second action |
+| Share | V | Delete / options |
+| PS | Tab / H | App switcher |
+| L1 | Z | Esc |
+| R1 | A | Push to talk (Walkie Talkie) |
+| Options | C | Power menu |
+
+**Touchscreen**: tap the bottom buttons, menu rows and keyboard keys, swipe up
+and down to scroll, tap the status bar or swipe in from the left edge to go
+back.
+
+## Install
+
+On the Pi, as the normal user (`kali`):
+
+```bash
+sudo apt install nodejs chromium xfwm4 xfce4 kodi lightdm curl x11-xserver-utils
+git clone https://github.com/Dcnigma/FlipperOne_UI.git ~/Flipperone_UI
+cd ~/Flipperone_UI
+sudo pi4/install.sh
+sudo reboot
+```
+
+`pi4/install.sh` installs the UI server as `flipper-ui.service` (port 8899,
+only reachable from the Pi itself) and a LightDM session that shows the boot
+menu. `sudo pi4/uninstall.sh` puts the normal desktop back.
+
+The boot splash theme is in [pi4/plymouth](pi4/plymouth/README.md).
+
+### Optional tools per app
+
+Apps that miss a tool say so on screen. What they use:
+
+- Network: `nmap`, `network-manager`, `iw`, `ethtool`, `iproute2`, `tshark` (dumpcap)
+- Files: `smbclient`, `cifs-utils`, `hfsprogs`, `exfatprogs`, `ntfs-3g`
+- 4G modem: `modemmanager`
+- GPS: `gpsd`
+- Spectrum: `spectools` (Wi-Spy)
+- Media and sound: `ffmpeg`, `mpg123`, `alsa-utils`
+- TV Media Box: `v4l-utils` (cec-ctl), `edid-decode`
+
+## Layout
+
+| Folder | What |
+|---|---|
+| `fake-flipctl2/` | The UI: `server.js` (Node, no dependencies) and the canvas front end in `js/` |
+| `pi4/` | Raspberry Pi setup: boot session, service, installer, Plymouth theme |
+| `scripts/`, `tools/` | Input forwarding and helper scripts |
+| `temperature/`, `cpu/`, `gpu/`, `sound/`, ... | The original Flipper One test scripts ([TESTING.md](TESTING.md)) |
+
+## Development
+
+Open `http://127.0.0.1:8899` on the Pi, or run the server elsewhere with
+`node fake-flipctl2/server.js` (hardware features then show as missing). The
+page reloads by itself when the server restarts.
