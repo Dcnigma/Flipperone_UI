@@ -1,0 +1,3 @@
+# Local test output (contains machine logs)
+results/test_run_*/
+.DS_Store
