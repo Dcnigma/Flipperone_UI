@@ -90,6 +90,13 @@ var RouterScene = (function() {
             self._state = d;
             self._error = null;
             if (what && d.error) self._note = d.error;
+            var we = d.wifi && d.wifi.error;
+            if (we && we !== self._toldWifi && self._active && typeof Dolphin !== 'undefined') {
+                self._toldWifi = we;
+                Dolphin.say(self.sceneManager, /country/.test(we)
+                    ? [{ title: 'Wi-Fi country', text: '5 GHz needs to know where we are. Setup > Country, like BE or NL.' }]
+                    : [{ title: 'Wi-Fi trouble', text: we + '. The cables still work.' }]);
+            }
         }).catch(function() {
             self._error = 'No connection to server';
         }).then(function() {

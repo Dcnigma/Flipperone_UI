@@ -400,6 +400,7 @@ var MenuScene = (function() {
             'Battery info',
             'Disk info',
             'Update',
+            'Dolphin',
             'Reboot'
         ], {
             'System info':  function() { return new SystemInfoScene(); },
@@ -408,6 +409,7 @@ var MenuScene = (function() {
             'Battery info': function() { return new PowerScene(); },
             'Disk info':    function() { return new DiskSpaceScene(); },
             'Update':       function() { return new UpdateScene(sm); },
+            'Dolphin':      function() { return new DolphinSettingsScene(sm); },
             // Fire-and-forget POST. Server runs `sudo reboot` in a
             // detached unit so the response flushes before the OS
             // tears the connection down — same pattern the

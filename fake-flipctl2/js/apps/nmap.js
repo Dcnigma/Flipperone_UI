@@ -184,6 +184,15 @@ var NmapScene = (function() {
         if (!this._state) return;
         if (this._state.running) { this._post('/api/nmap/stop'); return; }
         if (!saved.target) { this._note = 'Choose a target first'; return; }
+        // The dolphin's advice from the design, once per visit: all ports take long.
+        var self = this;
+        if (saved.ports === 'All 65535 (slow)' && saved.scan !== 'Find devices' && !this._advised && typeof Dolphin !== 'undefined') {
+            this._advised = true;
+            Dolphin.say(this.sceneManager, [{ title: 'Nmap advice', text: 'You are scanning all 65535 ports. Try 100 most popular to speed up.', button: 'Use 100' }], {
+                onOk: function() { saved.ports = '100 most used'; self._toggleScan(); }
+            });                                 // Close: nothing; Start again scans all
+            return;
+        }
         this._post('/api/nmap/start', {
             target: saved.target, scan: idOf(SCANS, saved.scan), ports: idOf(PORTS, saved.ports),
             speed: idOf(SPEEDS, saved.speed)

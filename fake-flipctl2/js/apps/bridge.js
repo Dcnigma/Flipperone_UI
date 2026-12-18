@@ -80,6 +80,10 @@ var BridgeScene = (function() {
         }).then(function(d) {
             self._state = d;
             self._error = null;
+            if (d.state === 'loop' && !self._toldLoop && self._active && typeof Dolphin !== 'undefined') {
+                self._toldLoop = true;
+                Dolphin.say(self.sceneManager, [{ title: 'Whoa, a loop!', text: 'Both cables go to the same network. Move one to your device and I start by myself.' }]);
+            }
         }).catch(function() {
             self._error = 'No connection to server';
         }).then(function() {

@@ -48,6 +48,13 @@ network connections with IPv4 and IPv6.
 | Media | Internet radio, Camera, Voice recorder, Walkie Talkie, TV Media Box |
 | Tools | Serial terminal (USB serial devices; ESP32 firmware: Marauder, your own `.bin` files from `~/Firmware`, backups) |
 
+**Dolphin** - the advisor from Flipper One's Figma design: a talking dolphin
+portrait with a speech bubble. It greets you and gives a tip the first time an
+app opens, and warns at the right moment (Nmap scanning all 65535 ports, a loop
+at the bridge, a missing Wi-Fi country for the router). Settings > Dolphin
+turns tips on or off and shows them again. Pictures: `js/dolphin_sprites.js`,
+made from Figma exports by `fake-flipctl2/dolphin-to-js.py`.
+
 **Files** - two panes for copying and moving, rename, delete, new folder, a
 text editor, USB sticks (mount and eject; Mac disks read-only), network
 folders (SMB), and an Admin switch for system folders.
