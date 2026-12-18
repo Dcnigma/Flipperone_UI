@@ -338,6 +338,9 @@ var MenuScene = (function() {
                                  iconAnimated: (typeof AnimatedIcons !== 'undefined')
                                      ? AnimatedIcons.walkie_talkie
                                      : null },
+            'Marauder':        { factory:      function(sm) { return new MarauderScene(sm); },
+                                 icon:         MarauderScene.ICON,
+                                 iconAnimated: null },
             'Serial terminal': { factory:      function(sm) { return new SerialTerminalScene(sm); },
                                  icon:         SerialTerminalScene.ICON,
                                  iconAnimated: null },
@@ -348,7 +351,7 @@ var MenuScene = (function() {
                                      ? Icons.media : null,
                                  iconAnimated: null }
         };
-        var order = ['Internet radio', 'Spectrum', 'Wardriving', 'Satellites', 'Nmap', 'Network traffic', 'Network bridge', 'Wi-Fi monitor', 'Bluetooth', 'Flipper remote', 'Wall of Flippers', 'Camera', 'Voice recorder', 'Walkie Talkie', 'TV Media Box', 'Serial terminal'];
+        var order = ['Internet radio', 'Spectrum', 'Wardriving', 'Satellites', 'Nmap', 'Network traffic', 'Network bridge', 'Wi-Fi monitor', 'Bluetooth', 'Flipper remote', 'Wall of Flippers', 'Camera', 'Voice recorder', 'Walkie Talkie', 'TV Media Box', 'Serial terminal', 'Marauder'];
         // With the TV Media Box target active, that app lives in the
         // main menu's first slot — drop it from Apps to avoid showing
         // it twice.
@@ -359,7 +362,7 @@ var MenuScene = (function() {
         // Grouped, so the list stays short. Every app is in one group.
         var GROUPS = [
             ['Network',  ['Nmap', 'Network traffic', 'Network bridge']],
-            ['Wireless', ['Wi-Fi monitor', 'Bluetooth', 'Spectrum', 'Wall of Flippers', 'Flipper remote']],
+            ['Wireless', ['Wi-Fi monitor', 'Bluetooth', 'Marauder', 'Spectrum', 'Wall of Flippers', 'Flipper remote']],
             ['GPS',      ['Wardriving', 'Satellites']],
             ['Media',    ['Internet radio', 'Camera', 'Voice recorder', 'Walkie Talkie', 'TV Media Box']],
             ['Tools',    ['Serial terminal']]

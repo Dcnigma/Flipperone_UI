@@ -3507,6 +3507,7 @@ var traffic = require('./traffic')({
 });
 var bridge = require('./bridge')();
 var serialPorts = require('./serial')();
+var macMaker = require('./mac_makers');
 var files = require('./files')(MEDIA_USER, MEDIA_BASE);
 var settingsInfo = require('./settings_info')({ repo: path.resolve(__dirname, '..'), user: MEDIA_USER, files: files, cpuTemp: function() { return getCpuTemp(); }, supply: function() { return getPowerUsage(); } });
 var flipperRemote = require('./flipper_remote')();
@@ -5851,6 +5852,14 @@ var server = http.createServer(function(req, res) {
     }
 
     // ── /api/bridge ── GET → state; POST start | stop → state. Stays on until stopped
+    // ── /api/mac-makers?m=aa:bb:..,cc:dd:.. ── { mac: maker } for up to 64 addresses
+    if (/^\/api\/mac-makers\?m=[0-9a-fA-F:,]{0,1300}$/.test(req.url) && req.method === 'GET') {
+        var makers = {};
+        req.url.split('m=')[1].split(',').slice(0, 64).forEach(function(m) { if (m) makers[m.toLowerCase()] = macMaker(m); });
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify(makers));
+        return;
+    }
     // ── /api/serial ── GET ?since=N → ports, output after N, firmware job; POST {cmd,...}
     if (/^\/api\/serial(\?since=\d+)?$/.test(req.url) && req.method === 'GET') {
         res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
