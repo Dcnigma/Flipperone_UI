@@ -3506,6 +3506,8 @@ var traffic = require('./traffic')({
     dir: process.env.TRAFFIC_DIR || path.join(MEDIA_BASE, 'traffic'), owner: MEDIA_USER
 });
 var bridge = require('./bridge')();
+var router = require('./router')({ candidates: bridge.candidates, maker: function(mac) { return macMaker(mac); } });
+var pihole = require('./pihole')();
 var serialPorts = require('./serial')();
 var macMaker = require('./mac_makers');
 var files = require('./files')(MEDIA_USER, MEDIA_BASE);
@@ -3679,7 +3681,9 @@ var SESSION_DEFAULT_FILE = '/var/lib/flipper-ui/default-session';
 var SESSION_PROFILES = [
     { id: 'kali',    name: 'Kali desktop',  bin: '/usr/bin/startxfce4' },
     { id: 'kodi',    name: 'Kodi',          bin: '/usr/bin/kodi-standalone' },
-    { id: 'flipper', name: 'Flipper One UI', bin: null }   // stays in this UI
+    { id: 'flipper', name: 'Flipper One UI', bin: null },  // stays in this UI
+    // Also in this UI: shares the internet over Wi-Fi and Ethernet (router.js)
+    { id: 'router',  name: 'Router',        bin: null, needs: '/usr/sbin/hostapd' }
 ];
 var sessionPending   = '';   // chosen id, until flipper-session claims it
 var sessionLastClaim = 0;    // when flipper-session last polled
@@ -5890,10 +5894,65 @@ var server = http.createServer(function(req, res) {
     }
     if (req.url === '/api/bridge' && req.method === 'GET'
         || (req.url === '/api/bridge/start' || req.url === '/api/bridge/stop') && req.method === 'POST') {
-        if (/start$/.test(req.url)) bridge.start();
+        var bridgeBusy = /start$/.test(req.url) && router.running();      // both use the Ethernet ports
+        if (/start$/.test(req.url) && !bridgeBusy) bridge.start();
         if (/stop$/.test(req.url)) bridge.stop();
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify(bridge.state()));
+        res.end(JSON.stringify(Object.assign(bridge.state(), bridgeBusy ? { error: 'Router is on: stop it first' } : {})));
+        return;
+    }
+    // ── /api/router ── GET → state; POST start | stop → state; POST settings {ssid,password,wifi,country,ports}
+    if (/^\/api\/router(\/(start|stop|settings))?$/.test(req.url) && (req.method === 'POST') === (req.url !== '/api/router')) {
+        var localRouter = /^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host || '');
+        var sendRouter = function(extra, code) {
+            var st = Object.assign(router.state(), extra || {});
+            if (!localRouter) delete st.settings.password;      // the Wi-Fi password only on this device's screen
+            res.writeHead(code || 200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+            res.end(JSON.stringify(st));
+        };
+        if (req.method === 'GET') return sendRouter();
+        if (!localRouter || req.headers.origin && req.headers.origin !== 'http://' + req.headers.host) { res.writeHead(403); res.end('{"error":"Not allowed"}'); return; }
+        if (/start$/.test(req.url)) {
+            if (bridge.running()) return sendRouter({ error: 'Bridge is on: stop it first' });
+            router.start();
+            return sendRouter();
+        }
+        if (/stop$/.test(req.url)) { router.stop(); return sendRouter(); }
+        if (!/^application\/json/.test(req.headers['content-type'] || '')) { res.writeHead(403); res.end('{"error":"Not allowed"}'); return; }
+        readJsonBody(req, function(err, data) {
+            var r = router.change(data);
+            sendRouter(r.error ? { note: r.error } : {}, r.error ? 400 : 200);
+        });
+        return;
+    }
+    // ── /api/pihole ── GET → today's numbers; POST pause {seconds} (0: until resumed, null: block again)
+    if (req.url === '/api/pihole' && req.method === 'GET') {
+        pihole.state(function(st) {
+            // Its web admin, at this device's address in the home network.
+            var nets = os.networkInterfaces(), ip = null;
+            Object.keys(nets).sort().forEach(function(n) {
+                (nets[n] || []).forEach(function(a) {
+                    if (!ip && a.family === 'IPv4' && !a.internal && n !== 'frt0') ip = a.address;
+                });
+            });
+            if (st.running && ip) st = Object.assign({ admin: 'http://' + ip + '/admin' }, st);
+            res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+            res.end(JSON.stringify(st));
+        });
+        return;
+    }
+    if (req.url === '/api/pihole/pause' && req.method === 'POST') {
+        if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host || '')
+            || req.headers.origin && req.headers.origin !== 'http://' + req.headers.host
+            || !/^application\/json/.test(req.headers['content-type'] || '')) { res.writeHead(403); res.end('{"error":"Not allowed"}'); return; }
+        readJsonBody(req, function(err, data) {
+            var sec = data && 'seconds' in data ? data.seconds : undefined;
+            if (sec !== null && !(sec >= 0)) { res.writeHead(400); res.end('{"error":"Bad seconds"}'); return; }
+            pihole.pause(sec, function(r) {
+                res.writeHead(r.error ? 502 : 200, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify(r));
+            });
+        });
         return;
     }
     // ── /api/satellites ── what the GPS receiver hears
@@ -6029,7 +6088,7 @@ var server = http.createServer(function(req, res) {
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({
             profiles: SESSION_PROFILES.map(function(p) {
-                return { id: p.id, name: p.name, available: !p.bin || fs.existsSync(p.bin) };
+                return { id: p.id, name: p.name, available: fs.existsSync(p.needs || p.bin || '/') };
             }),
             default: sessionDefault()
         }));

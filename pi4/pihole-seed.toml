@@ -1,0 +1,8 @@
+# Pi-hole settings written before its installer runs (install-router.sh), so
+# it installs unattended. Unbound is the only upstream, and Pi-hole answers
+# only the Router profile's network (frt0) and this device itself.
+[dns]
+  upstreams = [ "127.0.0.1#5335" ]
+  listeningMode = "SINGLE"
+  interface = "frt0"
+  queryLogging = true

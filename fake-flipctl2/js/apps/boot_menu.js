@@ -1,7 +1,8 @@
 /**
  * BootMenuScene
  *
- * Chooses what the Pi runs: the Kali desktop, Kodi, or this UI. The list
+ * Chooses what the Pi runs: the Kali desktop, Kodi, this UI or the Router
+ * (this UI with router mode, see router.js). The list
  * comes from GET /api/session/profiles; pi4/flipper-session does the actual
  * switching. After power-on the default profile starts by itself when the
  * countdown ends; any key stops the countdown.
@@ -45,12 +46,13 @@ var BootMenuScene = (function() {
         var profiles = [
             { id: 'kali',    name: 'Kali desktop' },
             { id: 'kodi',    name: 'Kodi' },
-            { id: 'flipper', name: 'Flipper One UI' }
+            { id: 'flipper', name: 'Flipper One UI' },
+            { id: 'router',  name: 'Router' }
         ];
         this.items = profiles.map(function(p) {
             var line = new MenuLine({
                 text: p.name, width: CONTAINER_W,
-                icon: Icons[PROFILE_ICON[p.id]] || null
+                icon: p.id === 'router' && typeof RouterScene !== 'undefined' ? RouterScene.ICON : Icons[PROFILE_ICON[p.id]] || null
             });
             line._id = p.id;
             line._inactive = false;
@@ -170,6 +172,11 @@ var BootMenuScene = (function() {
         if (id === 'flipper') {
             // Already running: just leave the menu.
             if (this.sceneManager && this.sceneManager.current() === this) this.sceneManager.pop();
+            return;
+        }
+        if (id === 'router') {
+            // Runs in this UI too; Back there stops it and returns here.
+            if (this.sceneManager) this.sceneManager.push(new RouterScene(this.sceneManager));
             return;
         }
         this._startSpinner();

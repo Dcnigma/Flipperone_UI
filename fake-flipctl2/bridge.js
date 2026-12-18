@@ -61,6 +61,8 @@ module.exports = function() {
     }
 
     return {
+        candidates: candidates,
+        running: function() { return !!child; },
         start: function() {
             if (child) return;
             error = null;

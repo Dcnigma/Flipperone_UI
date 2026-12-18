@@ -19,9 +19,21 @@ Flipper One UI, the Kali desktop or Kodi.
 
 ## What it does
 
-**Boot menu** - starts the Flipper One UI, the Kali desktop (Xfce) or Kodi,
-with a default that starts after a countdown. Leaving Kali or Kodi brings the
-menu back.
+**Boot menu** - starts the Flipper One UI, the Kali desktop (Xfce), Kodi or
+the Router, with a default that starts after a countdown. Leaving Kali or Kodi
+brings the menu back.
+
+**Router** (boot profile, like Flipper One's Router target) - shares this
+device's internet (Ethernet, Wi-Fi or a 4G modem) with its own network
+10.77.0.0/24: a Wi-Fi access point beside the Wi-Fi connection (same channel)
+and chosen Ethernet ports, say the TV on the USB adapter. DHCP, NAT, an iperf3
+server on 10.77.0.1, and a firewall: its devices reach only DNS, DHCP and
+iperf3 on this device. Names come from Pi-hole (ad blocking), which asks Unbound
+(no Google or provider DNS). Pages: Router (Wi-Fi name and password, Setup),
+Devices, Pi-hole (today's numbers, Pause). Back stops it. Settings, with the
+Wi-Fi password, are in `/var/lib/flipper-ui/router.json`. Set up with
+`sudo bash pi4/install-router.sh`. A 5 GHz access point needs the Wi-Fi
+country (Setup); the bridge and the router cannot run together.
 
 **Main page** - power state (5 V OK / low / USB overload), CPU temperature,
 network connections with IPv4 and IPv6.
@@ -99,6 +111,8 @@ Apps that miss a tool say so on screen. What they use:
 - Bluetooth: `bluez`, `python3-dbus`, `python3-gi`
 - Serial terminal: `python3-serial`; firmware updates use the official
   esptool, which `install.sh` puts in `/opt/esptool`
+- Router: `hostapd`, `dnsmasq-base`, `nftables`, `unbound`, `iperf3` and Pi-hole
+  v6, installed by `pi4/install-router.sh`
 
 ## Layout
 
