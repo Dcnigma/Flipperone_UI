@@ -1,5 +1,5 @@
 #!/bin/bash
-# Install the Flipper UI boot menu. Run on the Pi: sudo pi4/install.sh
+# Install the Flipper UI boot menu. Run on the Pi: sudo bash pi4/install.sh
 set -e
 [ "$(id -u)" = 0 ] || { echo "Run with sudo"; exit 1; }
 here=$(cd "$(dirname "$0")" && pwd); repo=$(dirname "$here")

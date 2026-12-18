@@ -73,13 +73,13 @@ On the Pi, as the normal user (`kali`):
 sudo apt install nodejs chromium xfwm4 xfce4 kodi lightdm curl x11-xserver-utils
 git clone https://github.com/Dcnigma/FlipperOne_UI.git ~/Flipperone_UI
 cd ~/Flipperone_UI
-sudo pi4/install.sh
+sudo bash pi4/install.sh
 sudo reboot
 ```
 
 `pi4/install.sh` installs the UI server as `flipper-ui.service` (port 8899,
 only reachable from the Pi itself) and a LightDM session that shows the boot
-menu. `sudo pi4/uninstall.sh` puts the normal desktop back.
+menu. `sudo bash pi4/uninstall.sh` puts the normal desktop back.
 
 The boot splash theme is in [pi4/plymouth](pi4/plymouth/README.md).
 
