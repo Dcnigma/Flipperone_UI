@@ -117,7 +117,8 @@ var MenuScene = (function() {
             'Routing info',
             '4G Modem',
             'Wi-Fi',
-            'Ethernet'
+            'Ethernet',
+            'SSH'
         ], {
             'Routing info': function() { return new RoutingScene(); },
             '4G Modem': function(submenu) {
@@ -128,7 +129,8 @@ var MenuScene = (function() {
                 return new ModemScene();
             },
             'Wi-Fi':    function() { return new WifiScene(sm); },
-            'Ethernet': function() { return new EthernetScene(sm); }
+            'Ethernet': function() { return new EthernetScene(sm); },
+            'SSH':      function() { return new SshScene(sm); }
             // 'Airplane mode' has no factory — it's a toggle (see below).
         });
         // Treat Network as a first-class app in the App Switcher:
@@ -142,6 +144,7 @@ var MenuScene = (function() {
             '4G Modem': Icons.modem_4g,
             'Wi-Fi': Icons.wifi,
             'Ethernet': Icons.ethernet,
+            'SSH': SshScene.ICON,
             'Airplane mode': Icons.airplane_mode
         };
         var animatedIconMap = {
@@ -167,6 +170,18 @@ var MenuScene = (function() {
                     var w = UI.getWifiInfo();
                     if (!w.connected) return 'not connected';
                     return w.ssid || 'connected';
+                };
+                break;
+            }
+        }
+
+        // SSH row: ON / OFF, read when the menu opens (the SSH page
+        // keeps SshScene.on current while it is open).
+        SshScene.refresh();
+        for (var q = 0; q < subMenu.items.length; q++) {
+            if (subMenu.items[q].text === 'SSH') {
+                subMenu.items[q].statusProvider = function() {
+                    return SshScene.on === null ? null : SshScene.on ? 'ON' : 'OFF';
                 };
                 break;
             }

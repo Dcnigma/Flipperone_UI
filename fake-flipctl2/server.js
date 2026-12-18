@@ -3531,6 +3531,7 @@ var traffic = require('./traffic')({
 var bridge = require('./bridge')();
 var router = require('./router')({ candidates: bridge.candidates, maker: function(mac) { return macMaker(mac); } });
 var pihole = require('./pihole')();
+var sshd = require('./ssh')({ user: MEDIA_USER });
 var serialPorts = require('./serial')();
 var macMaker = require('./mac_makers');
 var files = require('./files')(MEDIA_USER, MEDIA_BASE);
@@ -5952,6 +5953,24 @@ var server = http.createServer(function(req, res) {
         readJsonBody(req, function(err, data) {
             var r = router.change(data);
             sendRouter(r.error ? { note: r.error } : {}, r.error ? 400 : 200);
+        });
+        return;
+    }
+    // ── /api/ssh ── GET → state; POST {on: true|false} turns the SSH server on or off (also at boot)
+    if (req.url === '/api/ssh' && (req.method === 'GET' || req.method === 'POST')) {
+        var sendSsh = function(extra, code) {
+            sshd.state(function(st) {
+                res.writeHead(code || 200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+                res.end(JSON.stringify(Object.assign(st, extra || {})));
+            });
+        };
+        if (req.method === 'GET') return sendSsh();
+        if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host || '')
+            || req.headers.origin && req.headers.origin !== 'http://' + req.headers.host
+            || !/^application\/json/.test(req.headers['content-type'] || '')) { res.writeHead(403); res.end('{"error":"Not allowed"}'); return; }
+        readJsonBody(req, function(err, data) {
+            if (err || !data || typeof data.on !== 'boolean') { res.writeHead(400); res.end('{"error":"Bad request"}'); return; }
+            sshd.set(data.on, function(r) { sendSsh(r, r.error ? 500 : 200); });
         });
         return;
     }

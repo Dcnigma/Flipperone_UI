@@ -21,8 +21,8 @@ Flipper One UI, the Kali desktop or Kodi.
 | Apps, by group | Wireless: Wi-Fi monitor, Bluetooth, Marauder, Spectrum, Wall of Flippers |
 | ![Nmap](docs/screenshots/nmap.png) | ![Internet radio](docs/screenshots/radio.png) |
 | Nmap | Internet radio |
-| ![Settings > Dolphin](docs/screenshots/dolphin_settings.png) | |
-| Settings > Dolphin | |
+| ![Settings > Dolphin](docs/screenshots/dolphin_settings.png) | ![SSH](docs/screenshots/ssh.png) |
+| Settings > Dolphin | Network > SSH: on or off, where to log in |
 
 Screenshots are the 256 x 144 screen at 4x, taken in headless Chromium.
 
@@ -54,6 +54,12 @@ country (Setup); the bridge and the router cannot run together.
 
 **Main page** - power state (5 V OK / low / USB overload), CPU temperature,
 network connections with IPv4 and IPv6.
+
+**SSH** (main menu > Network > SSH, after the Figma flipper_ssh_ui frames):
+turns the SSH server on or off, also for the next boot, and shows where to log
+in (`user@address`), open sessions, storage and disk speed. Turning it off
+while someone is logged in asks first; open sessions stay, new logins are
+refused. Only this device's own screen can switch it (`/api/ssh`).
 
 **Apps**, grouped:
 
