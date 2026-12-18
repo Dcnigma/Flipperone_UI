@@ -6,3 +6,8 @@
   listeningMode = "SINGLE"
   interface = "frt0"
   queryLogging = true
+
+# Its web admin only for this device, the home network and router clients:
+# a port forward on the home router must not open it to the internet.
+[webserver]
+  acl = "-0.0.0.0/0,+127.0.0.1,+[::1],+192.168.0.0/16,+10.77.0.0/24"

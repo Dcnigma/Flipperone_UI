@@ -23,6 +23,8 @@ Flipper One UI, the Kali desktop or Kodi.
 | Nmap | Internet radio |
 | ![Settings > Dolphin](docs/screenshots/dolphin_settings.png) | ![SSH](docs/screenshots/ssh.png) |
 | Settings > Dolphin | Network > SSH: on or off, where to log in |
+| ![Passport](docs/screenshots/passport.png) | |
+| Settings > Passport: level, XP and mood | |
 
 Screenshots are the 256 x 144 screen at 4x, taken in headless Chromium.
 
@@ -60,6 +62,14 @@ turns the SSH server on or off, also for the next boot, and shows where to log
 in (`user@address`), open sessions, storage and disk speed. Turning it off
 while someone is logged in asks first; open sessions stay, new logins are
 refused. Only this device's own screen can switch it (`/api/ssh`).
+
+**Passport** (Settings > Passport): the dolphin as a pet. Opening an app
+gives 2 XP (3 times a day per app), a first-ever app 10 more, the first app
+of a day 5; levels 1 to 10 at 0, 50, 150, 300 ... 3000 XP, and the dolphin
+says so on a new level. Its mood drops about 1.5 an hour when the device sits
+unused and rises with use and with Pet (once every 30 minutes). On the home
+screen a sad dolphin rests on the floor of the jar. Kept in
+`/var/lib/flipper-ui/passport.json` (`/api/passport`).
 
 **Apps**, grouped:
 

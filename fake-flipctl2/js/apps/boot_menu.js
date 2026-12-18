@@ -176,7 +176,10 @@ var BootMenuScene = (function() {
         }
         if (id === 'router') {
             // Runs in this UI too; Back there stops it and returns here.
-            if (this.sceneManager) this.sceneManager.push(new RouterScene(this.sceneManager));
+            if (this.sceneManager) {
+                this.sceneManager.push(new RouterScene(this.sceneManager));
+                if (typeof Passport !== 'undefined') Passport.deed('Router', this.sceneManager);
+            }
             return;
         }
         this._startSpinner();

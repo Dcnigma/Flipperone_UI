@@ -46,6 +46,8 @@ var DesktopScene = (function() {
         this.mem = null;
         this.uptime = null;
         this._bob = 0;
+        // Passport mood 0..100: below 10 the dolphin rests on the jar floor.
+        this.mood = null;
         this._animTimer = null;
 
         // Bottom-bar "Menu" button — visual affordance for the X
@@ -169,6 +171,9 @@ var DesktopScene = (function() {
             self.mem = typeof d.mem === 'number' ? d.mem : null;
             self.uptime = typeof d.uptime === 'number' ? d.uptime : null;
             if (self.view === 'jar' && window.requestRender) window.requestRender();
+        }).catch(function() {});
+        fetch('/api/passport', { cache: 'no-store' }).then(function(r) { return r.json(); }).then(function(d) {
+            self.mood = typeof d.mood === 'number' ? d.mood : null;
         }).catch(function() {});
     };
 
@@ -763,6 +768,8 @@ var DesktopScene = (function() {
 
         // The jar, and the dolphin floating in it.
         var J = JarSprites.jar, D = JarSprites.dolphin, dy = BOB[this._bob % BOB.length];
+        if (this.mood !== null && this.mood < 10) dy = 3;                  // sad: resting on the floor
+        else if (this.mood !== null && this.mood < 30) dy = BOB[Math.floor(this._bob / 2) % BOB.length];
         canvas.drawSprite(J, J.x, J.y, '#000');
         for (var i = 0; i < D.mask.length; i += 3) {
             canvas.drawRect(D.x + D.mask[i + 1], D.y + dy + D.mask[i], D.mask[i + 2] - D.mask[i + 1], 1, '#ffab3d');

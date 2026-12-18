@@ -130,7 +130,7 @@ var MenuScene = (function() {
             },
             'Wi-Fi':    function() { return new WifiScene(sm); },
             'Ethernet': function() { return new EthernetScene(sm); },
-            'SSH':      function() { return new SshScene(sm); }
+            'SSH':      function() { Passport.deed('SSH', sm); return new SshScene(sm); }
             // 'Airplane mode' has no factory — it's a toggle (see below).
         });
         // Treat Network as a first-class app in the App Switcher:
@@ -387,7 +387,13 @@ var MenuScene = (function() {
         function group(title, names) {
             names = names.filter(function(n) { return order.indexOf(n) >= 0; });
             var factories = {};
-            names.forEach(function(name) { factories[name] = function() { return APPS[name].factory(sm); }; });
+            names.forEach(function(name) {
+                factories[name] = function() {
+                    var scene = APPS[name].factory(sm);
+                    if (scene) Passport.deed(name, sm);          // XP for the dolphin
+                    return scene;
+                };
+            });
             var menu = new SubMenuScene(sm, title, names, factories);
             // Each app's icon in its row, as in the App Switcher.
             menu.items.forEach(function(item) {
@@ -415,6 +421,7 @@ var MenuScene = (function() {
             'Battery info',
             'Disk info',
             'Update',
+            'Passport',
             'Dolphin',
             'Reboot'
         ], {
@@ -424,6 +431,7 @@ var MenuScene = (function() {
             'Battery info': function() { return new PowerScene(); },
             'Disk info':    function() { return new DiskSpaceScene(); },
             'Update':       function() { return new UpdateScene(sm); },
+            'Passport':     function() { return new PassportScene(sm); },
             'Dolphin':      function() { return new DolphinSettingsScene(sm); },
             // Fire-and-forget POST. Server runs `sudo reboot` in a
             // detached unit so the response flushes before the OS

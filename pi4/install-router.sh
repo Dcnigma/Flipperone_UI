@@ -27,4 +27,6 @@ fi
 pihole-FTL --config ntp.ipv4.active false >/dev/null
 pihole-FTL --config ntp.ipv6.active false >/dev/null
 pihole-FTL --config ntp.sync.active false >/dev/null
+# Web admin from this device, the home network and router clients only.
+pihole-FTL --config webserver.acl "-0.0.0.0/0,+127.0.0.1,+[::1],+192.168.0.0/16,+10.77.0.0/24" >/dev/null
 echo "Done. Router is now in the boot menu. Web admin password for Pi-hole: sudo pihole setpassword"

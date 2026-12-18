@@ -3532,6 +3532,7 @@ var bridge = require('./bridge')();
 var router = require('./router')({ candidates: bridge.candidates, maker: function(mac) { return macMaker(mac); } });
 var pihole = require('./pihole')();
 var sshd = require('./ssh')({ user: MEDIA_USER });
+var passport = require('./passport')();
 var serialPorts = require('./serial')();
 var macMaker = require('./mac_makers');
 var files = require('./files')(MEDIA_USER, MEDIA_BASE);
@@ -5953,6 +5954,24 @@ var server = http.createServer(function(req, res) {
         readJsonBody(req, function(err, data) {
             var r = router.change(data);
             sendRouter(r.error ? { note: r.error } : {}, r.error ? 400 : 200);
+        });
+        return;
+    }
+    // ── /api/passport ── GET → level, XP, mood; POST deed {app} (an app was opened) | pet
+    if (/^\/api\/passport(\/(deed|pet))?$/.test(req.url) && (req.method === 'POST') === (req.url !== '/api/passport')) {
+        var sendPassport = function(body, code) {
+            res.writeHead(code || 200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+            res.end(JSON.stringify(body));
+        };
+        if (req.method === 'GET') return sendPassport(passport.state());
+        if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host || '')
+            || req.headers.origin && req.headers.origin !== 'http://' + req.headers.host
+            || !/^application\/json/.test(req.headers['content-type'] || '')) { res.writeHead(403); res.end('{"error":"Not allowed"}'); return; }
+        if (/pet$/.test(req.url)) return sendPassport(passport.pet());
+        readJsonBody(req, function(err, data) {
+            var app = data && typeof data.app === 'string' ? data.app.trim().slice(0, 40) : '';
+            if (err || !app) return sendPassport({ error: 'Bad request' }, 400);
+            sendPassport(passport.deed(app));
         });
         return;
     }
