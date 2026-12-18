@@ -388,12 +388,14 @@ var MenuScene = (function() {
     function settingsMenu(sm) {
         var subMenu = new SubMenuScene(sm, 'Settings', [
             'System info',
+            'Bluetooth',
             'Battery info',
             'Disk info',
             'Update',
             'Reboot'
         ], {
             'System info':  function() { return new SystemInfoScene(); },
+            'Bluetooth':    function() { return new BtSettingsScene(); },
             'Battery info': function() { return new PowerScene(); },
             'Disk info':    function() { return new DiskSpaceScene(); },
             'Update':       function() { return new UpdateScene(sm); },

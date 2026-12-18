@@ -3404,6 +3404,7 @@ var nmap = require('./nmap')({
     dir: process.env.NMAP_DIR || path.join(MEDIA_BASE, 'nmap'), owner: MEDIA_USER
 });
 var bluetooth = require('./bluetooth')();
+var btDevices = require('./bt_devices')(MEDIA_USER);
 var wifiMonitor = require('./wifi_monitor')({ scanner: process.env.WIFI_SCANNER });
 var satellites = require('./satellites')({ gpsdPort: process.env.GPSD_PORT });
 var traffic = require('./traffic')({
@@ -5762,10 +5763,23 @@ var server = http.createServer(function(req, res) {
         res.end(JSON.stringify(wifiMonitor.state(stay >= 1 && stay <= 13 ? Math.floor(stay) : 0)));
         return;
     }
+    // ── /api/bt/devices ── GET → own devices and nearby ones (Settings > Bluetooth);
+    // POST {cmd: power|search|pair|connect|disconnect|forget, on, address}
+    if (req.url === '/api/bt/devices') {
+        var sendBt = function(d, status) { res.writeHead(status || 200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(d)); };
+        if (req.method === 'GET') { bluetooth.stop(); return sendBt(btDevices.state()); }
+        if (req.method !== 'POST') return sendBt({ error: 'Not allowed' }, 405);
+        // Only this UI may pair or connect devices.
+        if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host || '')
+            || req.headers.origin && req.headers.origin !== 'http://' + req.headers.host
+            || !/^application\/json/.test(req.headers['content-type'] || '')) return sendBt({ error: 'Not allowed' }, 403);
+        return readJsonBody(req, function(err, data) { var r = btDevices.command(data); sendBt(r, r.error ? 400 : 200); });
+    }
     // ── /api/bluetooth ── devices nearby; scans while this is polled. ?find=<address> follows one closely
     if (/^\/api\/bluetooth(\?|$)/.test(req.url) && req.method === 'GET') {
         res.writeHead(200, { 'Content-Type': 'application/json' });
         wof.stop();
+        btDevices.stop();
         res.end(JSON.stringify(bluetooth.state(new URL(req.url, 'http://x').searchParams.get('find') || '')));
         return;
     }
