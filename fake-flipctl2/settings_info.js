@@ -18,8 +18,10 @@ module.exports = function(opts) {
     function read(p) { try { return fs.readFileSync(p, 'utf8').replace(/\0/g, '').trim(); } catch (e) { return null; } }
     function num(p) { var v = parseInt(read(p), 10); return isNaN(v) ? null : v; }
     // As the owner of the checkout: git refuses others' folders, and root does not need to.
-    function git(args, done, timeout) {
-        var cmd = ['git', '-C', repo].concat(args);
+    function git(args, done, timeout, env) {
+        // Browser uploads to GitHub drop the executable flag: not a change.
+        var cmd = ['git', '-C', repo, '-c', 'core.fileMode=false'].concat(args);
+        if (env) cmd = ['env'].concat(env, cmd);
         if (process.getuid && process.getuid() === 0) cmd = ['runuser', '-u', opts.user, '--'].concat(cmd);
         run(cmd[0], cmd.slice(1), done, timeout);
     }
@@ -148,6 +150,27 @@ module.exports = function(opts) {
     function localChanges(done) {
         git(['status', '--porcelain', '--untracked-files=no'], function(err, out) { done(err ? 'Not a git folder' : out ? 'Changed here, not updated' : null); });
     }
+    /**
+     * Are the files here (changed ones and new ones too, as git add -A sees
+     * them) exactly the new version? Then updating loses nothing. A private
+     * index file keeps git's own one untouched.
+     */
+    function sameAsFetched(done) {
+        var index = path.join(os.tmpdir(), 'flipper-update-index-' + process.pid + '-' + Date.now());
+        var env = ['GIT_INDEX_FILE=' + index];
+        function finish(v) { fs.unlink(index, function() {}); done(v); }
+        git(['read-tree', 'HEAD'], function(e1) {
+            if (e1) return finish(false);
+            git(['add', '-A'], function(e2) {
+                if (e2) return finish(false);
+                git(['write-tree'], function(e3, here) {
+                    git(['rev-parse', 'FETCH_HEAD^{tree}'], function(e4, there) {
+                        finish(!e3 && !e4 && here && here === there);
+                    });
+                }, 20000, env);
+            }, 60000, env);
+        }, 20000, env);
+    }
     function check(done) {
         updateSource(function(s) {
             if (!s.url) return done({ source: s, error: 'No update source set' });
@@ -163,6 +186,9 @@ module.exports = function(opts) {
                     git(['log', '--format=%h %s', 'HEAD..FETCH_HEAD'], function(err3, newer) {
                         git(['merge-base', '--is-ancestor', 'HEAD', 'FETCH_HEAD'], function(notAhead) {
                             localChanges(function(changed) {
+                                if (changed && newer) return sameAsFetched(function(same) {
+                                    done({ source: s, current: current, commits: newer.split('\n').slice(0, 200), diverged: !same && !!notAhead, changed: same ? null : changed, same: same });
+                                });
                                 done({
                                     source: s, current: current,
                                     commits: newer ? newer.split('\n').slice(0, 200) : [],
@@ -177,6 +203,13 @@ module.exports = function(opts) {
         });
     }
     function apply(done) {
+        sameAsFetched(function(same) {
+            // The files here are already the new version (copied by hand): just record it.
+            if (same) return git(['reset', '--hard', 'FETCH_HEAD'], function(err) { done(err ? { error: 'Update failed' } : { success: true }); }, 60000);
+            applyMerge(done);
+        });
+    }
+    function applyMerge(done) {
         localChanges(function(changed) {
             if (changed) return done({ error: changed });
             git(['merge', '--ff-only', 'FETCH_HEAD'], function(err, _, warn) {
