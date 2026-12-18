@@ -31,7 +31,7 @@ network connections with IPv4 and IPv6.
 | Group | Apps |
 |---|---|
 | Network | Nmap, Network traffic, Network bridge |
-| Wireless | Wi-Fi monitor, Bluetooth, Spectrum (Wi-Spy), Wall of Flippers, Flipper remote |
+| Wireless | Wi-Fi monitor, Bluetooth, Marauder (ESP32 on USB: Wi-Fi and Bluetooth scans, channel map), Spectrum (Wi-Spy), Wall of Flippers, Flipper remote |
 | GPS | Wardriving, Satellites |
 | Media | Internet radio, Camera, Voice recorder, Walkie Talkie, TV Media Box |
 | Tools | Serial terminal (USB serial devices; ESP32 firmware: Marauder, your own `.bin` files from `~/Firmware`, backups) |
