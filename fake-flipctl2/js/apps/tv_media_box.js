@@ -1374,6 +1374,79 @@ var TVMediaBoxScene = (function() {
         if (action === 'back' || action === 'esc') return 'pop';
     };
 
+    // Touchscreen: rows, dropdown and modals take taps on what they draw; the Kodi
+    // remote and Adjust screen take taps on their D-pad and Back key (outside closes).
+    TVMediaBoxScene.prototype.handleTap = function(x, y) {
+        var self = this, i;
+        function act(a) { var r = self.handleInput(a); return r === 'pop' ? 'pop' : true; }
+        function inBox(bx, by, bw, bh) { return x >= bx && x < bx + bw && y >= by && y < by + bh; }
+        // D-pad sprite at (dx, dy): centre is OK, otherwise the dominant direction.
+        function dpad(dx, dy) {
+            var dp = Icons.d_pad_tv_remote, cx = x - dx - dp.w / 2, cy = y - dy - dp.h / 2;
+            if (Math.abs(cx) > dp.w / 2 || Math.abs(cy) > dp.h / 2) return null;
+            if (Math.abs(cx) < dp.w / 6 && Math.abs(cy) < dp.h / 6) return 'ok';
+            return Math.abs(cx) > Math.abs(cy) ? (cx < 0 ? 'left' : 'right') : (cy < 0 ? 'up' : 'down');
+        }
+        var hasPad = typeof Icons !== 'undefined' && Icons.d_pad_tv_remote, bb = hasPad && Icons.back_button_remote, d;
+        if (this._view === 'keyboard') {
+            var r = this._kbScreen && this._kbScreen.handleTap ? this._kbScreen.handleTap(x, y) : true;
+            if (r === 'pop') this._closeKeyboard();
+            return true;
+        }
+        if (this._view === 'tvRemote') {
+            var b = this._tvRemoteBtn, o = REMOTE_OPEN;
+            if (y >= 144 - 15 && x >= b.x && x < b.x + b.w) return act('del');
+            if (!inBox(o.x, o.y, o.w, o.h)) return act('esc');
+            if (!hasPad || this._openProgress < 1) return true;
+            var dp = Icons.d_pad_tv_remote, cxBase = o.x + Math.floor((o.w - dp.w) / 2);
+            var pdx = cxBase - 9, pdy = o.y + Math.floor((o.h - dp.h) / 2);
+            if ((d = dpad(pdx, pdy))) return act(d);
+            if (bb && inBox(cxBase + dp.w - bb.w + 9, pdy + dp.h - bb.h, bb.w, bb.h)) return act('back');
+            return true;
+        }
+        if (this._view === 'adjust') {
+            var FX = 31, FY = 19;
+            if (!inBox(FX, FY, 194, 105)) return act('esc');
+            if (hasPad && (d = dpad(FX + 194 - 15 - Icons.d_pad_tv_remote.w, FY + 13))) return act(d);
+            if (bb && inBox(FX + 12, FY + 105 - bb.h - 21, bb.w, bb.h)) return act('back');
+            return true;
+        }
+        var m = this._installModal.open ? this._installModal : this._sourceModal.open ? this._sourceModal : null;
+        if (m) {
+            if (m.state === 'installing' && m === this._installModal) return true;
+            var W = m === this._installModal ? 150 : 220, H = m === this._installModal ? 70 : 86;
+            var X = Math.floor((256 - W) / 2), Y = Math.floor((144 - H) / 2), b1 = Y + (m === this._installModal ? 36 : 48);
+            if (!inBox(X, Y, W, H)) return act('back');
+            if (inBox(X + 8, b1, W - 16, 14)) m.buttonIndex = 0;
+            else if (inBox(X + 8, b1 + 16, W - 16, 14)) m.buttonIndex = 1;
+            else return true;
+            return act('ok');
+        }
+        var rows = this._buildRows(), CHIP_X = 256 - 5 - MenuDropdownLine.CHIP_WIDTH;
+        if (this._dropdownOpen) {
+            var picker = this._pickers[this._dropdownKey], rowY = -1;
+            for (i = 0; i < rows.length; i++) if (rows[i].pickerKey === this._dropdownKey) rowY = rows[i].y;
+            var n = picker ? picker.options.length : 0, DH = 14 * n + 1, chipY = rowY + MenuDropdownLine.TOP_PAD;
+            var bodyY = chipY + DH > 144 - 2 ? chipY + MenuDropdownLine.CHIP_HEIGHT - DH : chipY;
+            var opt = Math.floor((y - bodyY - 1) / 14);
+            if (rowY < 0 || !inBox(CHIP_X, bodyY + 1, MenuDropdownLine.CHIP_WIDTH, DH - 2) || opt >= n) return act('back');
+            this._dropdownIndex = opt;
+            return act('ok');
+        }
+        for (i = 0; i < rows.length; i++) {
+            if (y < rows[i].y || y >= rows[i].y + SELECTOR_H) continue;
+            var was = i === this._selectedRow;
+            this._selectedRow = i;
+            if (!was) return true;
+            if (rows[i].pickerKey && x >= CHIP_X) {
+                if (x < CHIP_X + 24) return act('left');
+                if (x >= CHIP_X + MenuDropdownLine.CHIP_WIDTH - 24) return act('right');
+            }
+            return act('ok');
+        }
+        return true;
+    };
+
     TVMediaBoxScene.prototype.render = function(canvas) {
         canvas.clear('#ffab3d');
         // The main TV window is always drawn. The TV remote view lays a

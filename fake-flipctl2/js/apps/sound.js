@@ -39,6 +39,14 @@ var SoundMenuScene = (function() {
         }
     };
 
+    // Touchscreen: tap a row to select it, tap it again to open it.
+    SoundMenuScene.prototype.handleTap = function(x, y) {
+        var i = Touch.row(y, UI.STATUS_BAR_H + 2, UI.ITEM_H, this.scrollOffset);
+        if (i < 0 || i >= this.items.length || i >= this.scrollOffset + UI.visibleCount(144)) return true;
+        if (i !== this.selectedIndex) { this.selectedIndex = i; return true; }
+        return this.handleInput('ok');
+    };
+
     SoundMenuScene.prototype.render = function(canvas) {
         UI.drawStatusBar(canvas, 'Sound');
         UI.drawMenuList(canvas, this.items, this.selectedIndex, this.scrollOffset);
@@ -143,6 +151,15 @@ var PlaySoundScene = (function() {
         }
     };
 
+    // Touchscreen: tap a file to select it, tap it again to play / stop it.
+    PlaySoundScene.prototype.handleTap = function(x, y) {
+        if (loading || error || !files.length) return true;
+        var i = Touch.row(y, UI.STATUS_BAR_H + 2, UI.ITEM_H, scrollOffset);
+        if (i < 0 || i >= files.length || i >= scrollOffset + UI.visibleCount(144)) return true;
+        if (i !== selectedIndex) { selectedIndex = i; return true; }
+        return this.handleInput('ok');
+    };
+
     PlaySoundScene.prototype.render = function(canvas) {
         UI.drawStatusBar(canvas, 'Play sound');
 
@@ -153,11 +170,13 @@ var PlaySoundScene = (function() {
         if (error) {
             canvas.drawText('Error loading files', 4, UI.STATUS_BAR_H + 4, '#888');
             canvas.drawText('[Back]', 4, canvas.h - 9, '#888');
+            if (typeof Touch !== 'undefined') Touch.add(0, canvas.h - 11, 44, 11, 'back');
             return;
         }
         if (files.length === 0) {
             canvas.drawText('No audio files', 4, UI.STATUS_BAR_H + 4, '#888');
             canvas.drawText('[Back]', 4, canvas.h - 9, '#888');
+            if (typeof Touch !== 'undefined') Touch.add(0, canvas.h - 11, 44, 11, 'back');
             return;
         }
 
@@ -253,6 +272,15 @@ var AudioDevicesScene = (function() {
         }
     };
 
+    // Touchscreen: tap a device to select it, tap it again to make it the default.
+    AudioDevicesScene.prototype.handleTap = function(x, y) {
+        if (loading || error || !devices.length) return true;
+        var i = Touch.row(y, UI.STATUS_BAR_H + 2, UI.ITEM_H, scrollOffset);
+        if (i < 0 || i >= devices.length || i >= scrollOffset + UI.visibleCount(144)) return true;
+        if (i !== selectedIndex) { selectedIndex = i; return true; }
+        return this.handleInput('ok');
+    };
+
     AudioDevicesScene.prototype.render = function(canvas) {
         UI.drawStatusBar(canvas, 'Audio devices');
 
@@ -263,11 +291,13 @@ var AudioDevicesScene = (function() {
         if (error) {
             canvas.drawText('Error reading devices', 4, UI.STATUS_BAR_H + 4, '#888');
             canvas.drawText('[Back]', 4, canvas.h - 9, '#888');
+            if (typeof Touch !== 'undefined') Touch.add(0, canvas.h - 11, 44, 11, 'back');
             return;
         }
         if (devices.length === 0) {
             canvas.drawText('No audio devices', 4, UI.STATUS_BAR_H + 4, '#888');
             canvas.drawText('[Back]', 4, canvas.h - 9, '#888');
+            if (typeof Touch !== 'undefined') Touch.add(0, canvas.h - 11, 44, 11, 'back');
             return;
         }
 
@@ -358,6 +388,20 @@ var VolumeScene = (function() {
         }
     };
 
+    // Touchscreen: tap a control to select it, tap its bar to set the volume.
+    VolumeScene.prototype.handleTap = function(x, y) {
+        if (loading || error) return true;
+        var i = Math.floor((y - UI.STATUS_BAR_H - 4) / 30);
+        if (i < 0 || i >= controls.length) return true;
+        selectedControl = i;
+        var c = controls[i], barW = 256 - 12;
+        if (y >= UI.STATUS_BAR_H + 4 + i * 30 + 7) {
+            c.volume = Math.max(0, Math.min(100, Math.round((x - 5) / barW * 100 / step) * step));
+            sendVolume(c.name, c.volume);
+        }
+        return true;
+    };
+
     VolumeScene.prototype.render = function(canvas) {
         UI.drawStatusBar(canvas, 'Volume');
 
@@ -370,6 +414,7 @@ var VolumeScene = (function() {
         if (error) {
             canvas.drawText('Error reading volume', 4, y, '#888');
             canvas.drawText('[Back]', 4, canvas.h - 9, '#888');
+            if (typeof Touch !== 'undefined') Touch.add(0, canvas.h - 11, 44, 11, 'back');
             return;
         }
 
@@ -396,6 +441,7 @@ var VolumeScene = (function() {
 
         canvas.drawText('</>  Adjust    ^/v  Select', 4, canvas.h - 20, '#888');
         canvas.drawText('[Back]', 4, canvas.h - 9, '#888');
+        if (typeof Touch !== 'undefined') Touch.add(0, canvas.h - 11, 44, 11, 'back');
     };
 
     return VolumeScene;
@@ -459,6 +505,14 @@ var RestartDriverScene = (function() {
         if (action === 'back' || action === 'esc' || action === 'ok') return 'pop';
     };
 
+    // Touchscreen: tap [Restart] or [Cancel]; elsewhere a tap is OK.
+    RestartDriverScene.prototype.handleTap = function(x, y) {
+        if (state !== 'confirm') return false;
+        if (y < 144 - 14 || x >= 122) return true;
+        buttonIndex = x < 64 ? 0 : 1;
+        return this.handleInput('ok');
+    };
+
     RestartDriverScene.prototype.render = function(canvas) {
         UI.drawStatusBar(canvas, 'Restart driver');
 
@@ -503,6 +557,7 @@ var RestartDriverScene = (function() {
                 }
             }
             canvas.drawText('[Back]', 4, canvas.h - 9, '#888');
+            if (typeof Touch !== 'undefined') Touch.add(0, canvas.h - 11, 44, 11, 'back');
             return;
         }
 
@@ -517,6 +572,7 @@ var RestartDriverScene = (function() {
             }
         }
         canvas.drawText('[Back]', 4, canvas.h - 9, '#888');
+        if (typeof Touch !== 'undefined') Touch.add(0, canvas.h - 11, 44, 11, 'back');
     };
 
     return RestartDriverScene;

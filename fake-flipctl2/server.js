@@ -1590,7 +1590,7 @@ function spawnPlayer(filePath, opts) {
     args.push('-i', filePath, '-vn', '-ac', '2');
     if (opts && opts.reverse) args.push('-af', 'areverse');
     args.push('-f', 'alsa', outputDevice());
-    var child = spawn('ffmpeg', args, { stdio: ['ignore', 'ignore', 'pipe'] });
+    var child = spawn('ffmpeg', args, { stdio: ['ignore', 'ignore', 'pipe'], env: audioEnv() });
     child.stderr.on('data', function(d) { console.warn('[play] ' + String(d).trim()); });
     return child;
 }
@@ -2199,7 +2199,7 @@ function _spawnMpg123(realUrl, originalUrl) {
     try {
         audioChild = spawn('mpg123', args, {
             stdio: ['ignore', 'pipe', 'pipe'],
-            env: Object.assign({}, process.env, {
+            env: Object.assign(audioEnv(), {
                 PATH: '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
             })
         });
@@ -3247,6 +3247,7 @@ function outputCard() {
     return want || cards.filter(function(c) { return /^bcm2835/.test(c.driver); })[0] || cards[0] || null;
 }
 function outputDevice() {
+    if (activeSink()) return 'pulse';           // ALSA's way into PipeWire
     var c = outputCard();
     return c ? cardDevice(c) : 'default';
 }
@@ -3269,6 +3270,13 @@ function volumeControl(card) {
 // the one volume control of the active output.
 function getVolume() {
     var result = { speaker: null, headphone: null, speakerMuted: false, headphoneMuted: false };
+    var sink = activeSink();
+    if (sink) {
+        var ch = sink.volume && sink.volume[Object.keys(sink.volume)[0]];
+        result.speaker = result.headphone = ch ? parseInt(ch.value_percent, 10) : null;
+        result.speakerMuted = result.headphoneMuted = !!sink.mute;
+        return result;
+    }
     var card = outputCard(), ctl = card && volumeControl(card);
     var m = ctl && /\[(\d+)%\]/.exec(ctl.text);
     if (m) {
@@ -3282,9 +3290,17 @@ function setVolume(control, pct) {
     if (control !== 'Speaker' && control !== 'Headphone') {
         return { success: false, error: 'Invalid control' };
     }
+    pct = Math.max(0, Math.min(100, parseInt(pct, 10)));
+    var sink = activeSink();
+    if (sink) {
+        try {
+            pactlSync(['set-sink-volume', sink.name, pct + '%']);
+            pactlSync(['set-sink-mute', sink.name, pct === 0 ? '1' : '0']);
+            return { success: true, volume: pct, muted: pct === 0 };
+        } catch (e) { return { success: false, error: 'Speaker did not answer' }; }
+    }
     var card = outputCard(), ctl = card && volumeControl(card);
     if (!ctl) return { success: false, error: 'This output has no volume control' };
-    pct = Math.max(0, Math.min(100, parseInt(pct, 10)));
     var args = ['-c', card.num, 'set', ctl.name, pct + '%'];
     if (/\bpswitch\b/.test(ctl.text)) args.push(pct === 0 ? 'mute' : 'unmute');
     try {
@@ -3295,9 +3311,66 @@ function setVolume(control, pct) {
     }
 }
 
+// ── PipeWire, the sound session of the user ─────────────────────
+// Bluetooth speakers exist only there. This server (root) talks to it over
+// the session's socket; players reach it through ALSA's "pulse" device.
+var AUDIO_FILE   = '/var/lib/flipper-ui/audio.json';
+var selectedSink = null;      // Bluetooth speaker chosen as output (PipeWire sink name)
+try {
+    var savedAudio = JSON.parse(fs.readFileSync(AUDIO_FILE, 'utf8'));
+    selectedSink = typeof savedAudio.sink === 'string' ? savedAudio.sink : null;
+    if (typeof savedAudio.device === 'string') selectedAlsaDevice = savedAudio.device;
+} catch (e) { /* nothing chosen yet */ }
+function saveAudioChoice() {
+    try {
+        fs.mkdirSync(path.dirname(AUDIO_FILE), { recursive: true });
+        fs.writeFileSync(AUDIO_FILE, JSON.stringify({ sink: selectedSink, device: selectedAlsaDevice }) + '\n');
+    } catch (e) {}
+}
+var pulseUid = null;
+function pulseEnv(sink) {
+    try { pulseUid = pulseUid || execSync('id -u ' + MEDIA_USER, { encoding: 'utf8', timeout: 2000 }).trim(); } catch (e) {}
+    var env = { PULSE_SERVER: 'unix:/run/user/' + pulseUid + '/pulse/native' };
+    if (sink) env.PULSE_SINK = sink;
+    return env;
+}
+function pactlSync(args) {
+    return require('child_process').execFileSync('pactl', args,
+        { env: Object.assign({}, process.env, pulseEnv()), encoding: 'utf8', timeout: 3000, stdio: ['ignore', 'pipe', 'ignore'] });
+}
+function pulseSinks() {
+    try { return JSON.parse(pactlSync(['-f', 'json', 'list', 'sinks'])); } catch (e) { return []; }
+}
+function btSinks() { return pulseSinks().filter(function(x) { return /^bluez_output\./.test(x.name); }); }
+/** The chosen Bluetooth speaker when it is connected, else null. */
+function activeSink() {
+    if (!selectedSink) return null;
+    return btSinks().filter(function(x) { return x.name === selectedSink; })[0] || null;
+}
+/** Environment for a player: into PipeWire, to that speaker, when one is used. */
+function audioEnv() {
+    return Object.assign({}, process.env, activeSink() ? pulseEnv(selectedSink) : {});
+}
+/** Kodi and the Kali desktop follow PipeWire's default output. */
+function setSystemOutput(card, sinkName) {
+    var name = sinkName;
+    if (!name && card) {
+        var m = pulseSinks().filter(function(x) { return x.properties && String(x.properties['alsa.card']) === String(card.num); })[0];
+        name = m && m.name;
+    }
+    if (name) try { pactlSync(['set-default-sink', name]); } catch (e) {}
+}
+/** A Bluetooth speaker just connected: this UI uses it too (a playing radio moves along). */
+function speakerConnected(sink) {
+    selectedSink = sink;
+    saveAudioChoice();
+    if (radioPlaying && radioUrl) playRadioStream(radioUrl);
+}
+
 // ── Audio outputs ────────────────────────────────────────────────
 // What the "Audio device" pickers offer: the headphone jack, each USB
-// sound card with an output, and HDMI ports with a display attached.
+// sound card with an output, HDMI ports with a display attached, and
+// connected Bluetooth speakers.
 function getSoundOutputs() {
     var outputs = [], usb = 0, hdmi = 0;
     alsaCards().forEach(function(c) {
@@ -3311,16 +3384,36 @@ function getSoundOutputs() {
         } else label = c.name;
         outputs.push({ id: c.id, label: label, device: cardDevice(c) });
     });
-    var cur = outputCard();
-    return { outputs: outputs, current: cur ? cur.id : null };
+    var sinks = pulseSinks(), def = null;
+    try { def = pactlSync(['get-default-sink']).trim(); } catch (e) {}
+    var system = null;          // what Kodi and the desktop use (PipeWire's default)
+    sinks.forEach(function(x) {
+        if (/^bluez_output\./.test(x.name)) outputs.push({ id: 'bt:' + x.name, label: String(x.description || 'Bluetooth speaker'), device: 'pulse', bluetooth: true });
+        if (x.name !== def) return;
+        if (/^bluez_output\./.test(x.name)) system = 'bt:' + x.name;
+        else {
+            var card = alsaCards().filter(function(c) { return x.properties && String(x.properties['alsa.card']) === String(c.num); })[0];
+            system = card ? card.id : null;
+        }
+    });
+    var sink = activeSink(), cur = outputCard();
+    return { outputs: outputs, current: sink ? 'bt:' + sink.name : cur ? cur.id : null, system: system };
 }
 
-function setSoundOutput(id) {
+function setSoundOutput(id, system) {
     var outs = getSoundOutputs().outputs;
     var match = null;
     for (var i = 0; i < outs.length; i++) if (outs[i].id === id) match = outs[i];
     if (!match) return { success: false, error: 'Unknown output' };
-    selectedAlsaDevice = match.device;
+    if (match.bluetooth) {
+        selectedSink = id.slice(3);
+    } else {
+        selectedSink = null;
+        selectedAlsaDevice = match.device;
+    }
+    saveAudioChoice();
+    // Settings > Audio: Kodi and the desktop use it too.
+    if (system) setSystemOutput(match.bluetooth ? null : outputCard(), match.bluetooth ? selectedSink : null);
     return { success: true, id: id, device: match.device };
 }
 
@@ -3404,7 +3497,7 @@ var nmap = require('./nmap')({
     dir: process.env.NMAP_DIR || path.join(MEDIA_BASE, 'nmap'), owner: MEDIA_USER
 });
 var bluetooth = require('./bluetooth')();
-var btDevices = require('./bt_devices')(MEDIA_USER);
+var btDevices = require('./bt_devices')(MEDIA_USER, function(sink) { speakerConnected(sink); });
 var wifiMonitor = require('./wifi_monitor')({ scanner: process.env.WIFI_SCANNER });
 var satellites = require('./satellites')({ gpsdPort: process.env.GPSD_PORT });
 var traffic = require('./traffic')({
@@ -4941,6 +5034,19 @@ var server = http.createServer(function(req, res) {
         });
         return;
     }
+    // ── /api/sound/test ── POST: a short test sound on the chosen output (Settings > Audio)
+    if (req.url === '/api/sound/test' && req.method === 'POST') {
+        var testFile = path.join(__dirname, '..', 'sound', 'audio_files', 'spk_stereo.wav');
+        if (!fs.existsSync(testFile)) { res.writeHead(404, { 'Content-Type': 'application/json' }); res.end('{"success":false,"error":"Test sound missing"}'); return; }
+        stopSound();
+        var testChild = spawnPlayer(testFile, {});
+        testChild.on('exit', function() { if (audioChild === testChild) audioChild = null; });
+        testChild.on('error', function() { if (audioChild === testChild) audioChild = null; });
+        audioChild = testChild;
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end('{"success":true}');
+        return;
+    }
     if (req.url === '/api/sound/stop' && req.method === 'POST') {
         stopSound();
         res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -5491,7 +5597,7 @@ var server = http.createServer(function(req, res) {
                 res.end(JSON.stringify({ success: false, error: 'Invalid request' }));
                 return;
             }
-            var outResult = setSoundOutput(data.id);
+            var outResult = setSoundOutput(data.id, !!data.system);
             res.writeHead(outResult.success ? 200 : 400,
                           { 'Content-Type': 'application/json' });
             res.end(JSON.stringify(outResult));

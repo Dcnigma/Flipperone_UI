@@ -1101,6 +1101,29 @@ var TVMediaKeyboard = (function() {
         }
     };
 
+    // Touchscreen: a tap on a key types it, the PTT glyph toggles touchpad forwarding,
+    // the discard dialog takes taps on Keep / Discard (outside = Back).
+    TVMediaKeyboard.prototype.handleTap = function(x, y) {
+        var m = this._discardModal;
+        if (m && m.open) {
+            if (x < 53 || x >= 203 || y < 37 || y >= 107) return this.handleInput('back') || true;
+            if (x < 61 || x >= 195) return true;
+            if (y >= 73 && y < 87) m.buttonIndex = 0;
+            else if (y >= 89 && y < 103) m.buttonIndex = 1;
+            else return true;
+            return this.handleInput('ok') || true;
+        }
+        var key = Touch.keys.filter(function(c) { return x >= c.x && x < c.x + c.w && y >= c.y && y < c.y + c.h; })[0];
+        if (key && this.keyboard) {
+            this._focusKeyboard();
+            this._setSelection(key.row, key.col);
+            this._shiftToggledThisPress = false;     // each tap is a fresh press
+            return this.handleInput('ok') || true;
+        }
+        if (x >= 100 && x < 176 && y >= 32 && y < 56) return this.handleInput('ptt') || true;
+        return true;
+    };
+
     TVMediaKeyboard.prototype.render = function(canvas) {
         var ctx = canvas.ctx;
         canvas.clear('#ffab3d');

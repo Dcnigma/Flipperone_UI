@@ -167,6 +167,17 @@ var BluetoothScene = (function() {
         repaint();
     };
 
+    // Touchscreen: in the list a tap picks a device, a tap on the picked one opens its details.
+    BluetoothScene.prototype.handleTap = function(x, y) {
+        var list = this._list || [];
+        if (this._page !== 'list' || this._error || (this._state && this._state.error) || !list.length) return true;
+        var sel = this._index(), first = Math.max(0, Math.min(sel - 3, list.length - LIST_ROWS));
+        var i = Touch.row(y, UI.STATUS_BAR_H + TITLE_H + 2, LIST_PITCH, first);
+        if (i < 0 || i >= list.length || i >= first + LIST_ROWS) return true;
+        if (i !== sel) { this._pick(i); return true; }
+        return this.handleInput('ok');
+    };
+
     BluetoothScene.prototype.render = function(canvas) {
         var ctx = canvas.ctx, F = HaxrcorpFont16, s = this._state, page = this._page;
         var titleY = UI.STATUS_BAR_H, top = titleY + TITLE_H;

@@ -110,6 +110,18 @@ var WardriveScene = (function() {
         repaint();
     };
 
+    // Touchscreen: in the adapter dropdown a tap picks an option, outside closes it.
+    // Elsewhere a tap does nothing: logging is switched with the Log button only.
+    WardriveScene.prototype.handleTap = function(x, y) {
+        if (!this._dropdownKey) return true;
+        var chipX = 256 - MenuDropdownLine.CHIP_WIDTH - 5, i = Touch.row(y, 61, 14, 0);
+        if (x >= chipX && x < chipX + MenuDropdownLine.CHIP_WIDTH && i >= 0 && i < ADAPTERS.length) {
+            this._dropdownIndex = i;
+            this.handleInput('ok');
+        } else this.handleInput('back');
+        return true;
+    };
+
     function fit(F, text, w) {
         if (F.textWidth(text) <= w) return text;
         while (text && F.textWidth(text + '..') > w) text = text.slice(0, -1);

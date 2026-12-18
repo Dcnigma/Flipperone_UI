@@ -8,7 +8,7 @@ var childProcess = require('child_process'), spawn = childProcess.spawn;
 var IDLE_MS = 10000, RETRY_MS = 5000;
 var COMMANDS = ['power', 'search', 'pair', 'connect', 'disconnect', 'forget'];
 
-module.exports = function(user) {
+module.exports = function(user, onSpeaker) {
     var child = null, idle = null, retryAt = 0;
 
     // A speaker that just connected becomes the sound output of the user's
@@ -29,7 +29,10 @@ module.exports = function(user) {
             var sinks = out.split('\n').map(function(l) { return l.split('\t')[1]; }).filter(function(n) { return n && n.indexOf('bluez_output.') === 0; });
             var fresh = seenSinks ? sinks.filter(function(n) { return seenSinks.indexOf(n) < 0; }) : [];
             seenSinks = sinks;
-            if (fresh.length) pactl(['set-default-sink', fresh[0]], function() {});
+            if (fresh.length) {
+                pactl(['set-default-sink', fresh[0]], function() {});
+                if (onSpeaker) onSpeaker(fresh[0]);
+            }
         });
     }, 5000).unref();
 

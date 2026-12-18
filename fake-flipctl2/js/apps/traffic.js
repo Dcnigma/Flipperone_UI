@@ -189,6 +189,25 @@ var TrafficScene = (function() {
         repaint();
     };
 
+    // Touchscreen: tap the adapter name for the previous/next one, tap a host to select it, again to open it.
+    TrafficScene.prototype.handleTap = function(x, y) {
+        var F = HaxrcorpFont16, titleY = UI.STATUS_BAR_H, top = titleY + TITLE_H, page = this._page;
+        if (this._error) return true;
+        if (y < top) {
+            var w = page === 'host' ? 0 : F.textWidth('< ' + this._adapterLabel() + ' >');
+            if (w && x >= 252 - w) this.handleInput(x < 252 - w / 2 ? 'left' : 'right');
+            return true;
+        }
+        var list = this._hosts;
+        if (page !== 'hosts' || !list.length) return true;
+        var sel = this._index(), first = Math.max(0, Math.min(sel - 3, list.length - LIST_ROWS));
+        var i = Touch.row(y, top + 2, LIST_PITCH, first);
+        if (i < first || i >= list.length || i >= first + LIST_ROWS) return true;
+        if (i !== sel) { this._picked = list[i].ip; return true; }
+        this.handleInput('ok');
+        return true;
+    };
+
     TrafficScene.prototype.render = function(canvas) {
         var ctx = canvas.ctx, F = HaxrcorpFont16, s = this._state, page = this._page;
         var titleY = UI.STATUS_BAR_H, top = titleY + TITLE_H;

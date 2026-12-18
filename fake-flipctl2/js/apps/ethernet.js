@@ -521,6 +521,25 @@ var EthernetScene = (function() {
         }
     };
 
+    // Touchscreen: tap a port to select it, tap it again for its details; a tap outside the details closes them.
+    EthernetScene.prototype.handleTap = function(x, y) {
+        if (this._modal) {
+            if (x < MODAL_X || x >= MODAL_X + MODAL_W || y < MODAL_Y || y >= MODAL_Y + MODAL_H) this.handleInput('back');
+            return true;
+        }
+        var ifaces = Array.isArray(data) ? data : [], tabY = TAB_Y;
+        for (var i = 0; i < ifaces.length; i++) {
+            var h = isConnected(ifaces[i]) ? TAB_H_CONNECTED : TAB_H;
+            if (x >= TAB_X && x < TAB_X + TAB_W && y >= tabY && y < tabY + h) {
+                if (i !== this.selectedIndex) this.selectedIndex = i;
+                else this.handleInput('ok');
+                return true;
+            }
+            tabY += h + TAB_GAP;
+        }
+        return true;
+    };
+
     EthernetScene.prototype.render = function(canvas) {
         canvas.clear('#ffab3d');
         UI.drawStatusBar(canvas, '');

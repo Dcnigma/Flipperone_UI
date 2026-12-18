@@ -241,6 +241,14 @@ var CameraScene = (function() {
         repaint();
     };
 
+    // Touchscreen: live view takes a photo; in photos the left / right half browses,
+    // and the delete question is yes on its box, no elsewhere.
+    CameraScene.prototype.handleTap = function(x, y) {
+        if (this._mode === 'live') return false;
+        if (this._confirm) return this.handleInput(y >= 64 && y < 78 ? 'ok' : 'back') || true;
+        return this.handleInput(x < 128 ? 'left' : 'right') || true;
+    };
+
     // Text in a small amber box, so it stays readable on any picture.
     function label(canvas, text, x, y) {
         var w = HaxrcorpFont16.textWidth(text) + 8;

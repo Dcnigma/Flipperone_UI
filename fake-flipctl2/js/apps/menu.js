@@ -389,6 +389,7 @@ var MenuScene = (function() {
         var subMenu = new SubMenuScene(sm, 'Settings', [
             'System info',
             'Bluetooth',
+            'Audio',
             'Battery info',
             'Disk info',
             'Update',
@@ -396,6 +397,7 @@ var MenuScene = (function() {
         ], {
             'System info':  function() { return new SystemInfoScene(); },
             'Bluetooth':    function() { return new BtSettingsScene(); },
+            'Audio':        function() { return new AudioSettingsScene(); },
             'Battery info': function() { return new PowerScene(); },
             'Disk info':    function() { return new DiskSpaceScene(); },
             'Update':       function() { return new UpdateScene(sm); },

@@ -121,6 +121,14 @@ var SpectrumScene = (function() {
         if (window.requestRender) window.requestRender();
     };
 
+    // Touchscreen: a tap on the graph or waterfall moves the cursor there, on the ruler to that channel.
+    SpectrumScene.prototype.handleTap = function(x, y) {
+        if (!this._sweep || x < PLOT_X || x >= PLOT_X + PLOT_W || y < SPEC_Y || y >= FALL_Y + FALL_H) return true;
+        var col = Math.floor((x - PLOT_X) / COL_W);
+        this._cursor = y >= RULER_Y && y < FALL_Y ? channelMhz(nearestChannel(START_MHZ + col)) - START_MHZ : col;
+        return true;
+    };
+
     SpectrumScene.prototype.render = function(canvas) {
         var ctx = canvas.ctx, F = HaxrcorpFont16, i, x;
         canvas.clear('#ffab3d');

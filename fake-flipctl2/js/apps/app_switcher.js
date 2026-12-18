@@ -1566,6 +1566,29 @@ var AppSwitcherScene = (function() {
         if (typeof window.requestRender === 'function') window.requestRender();
     };
 
+    // Index of the visible card resting at a position, or null.
+    AppSwitcherScene.prototype._cardAt = function(pos) {
+        for (var i = 0; i < this.cards.length; i++) {
+            var c = this.cards[i];
+            if (c.position === pos && !c.killing && !c.hidden && !c._ghost) return i;
+        }
+        return null;
+    };
+
+    // Touchscreen: a tap on a card opens that app, a tap beside the cards closes like Back.
+    AppSwitcherScene.prototype.handleTap = function(x, y) {
+        if (this.phase !== PHASE_REST) return true;
+        var order = [0, -1, -2];
+        for (var k = 0; k < order.length; k++) {
+            var r = POSITIONS[order[k]], i = this._cardAt(order[k]);
+            // The -2 tab (and the wrap hint there) reaches the bottom edge.
+            if (i === null || x < r.x || y < r.y || (order[k] !== -2 && y >= r.y + r.h)) continue;
+            if (order[k] !== 0) { this.focusedIdx = i; applyCyclicalLayout(this.cards, i); }
+            return this.handleInput('ok');
+        }
+        return this.handleInput('back');
+    };
+
     // Reset every card to its initial-state slot (cards[i].position =
     // -i). Most-recent ends at 0, oldest at -(N − 1). With the wrap
     // hint visualization in effect, cards[0] (or cards[1] when a
@@ -1921,7 +1944,10 @@ var AppSwitcherScene = (function() {
             // be, no extra padding now that the icon shares the
             // budget.
             canvas.drawLeftButton('Kill', 0, 48, false, false, Icons.kill_app);
+            Touch.add(0, canvas.h - 15, 48, 15, 'esc');
         }
+        // Touchscreen: the card peeking above sits where the status bar is; a tap scrolls it into focus.
+        if (this.phase === PHASE_REST && this._cardAt(1)) Touch.add(POSITIONS[1].x, 0, canvas.w - POSITIONS[1].x, POSITIONS[0].y, 'up');
 
         // Auto-advance phase on animation completion.
         if (t >= 1) {

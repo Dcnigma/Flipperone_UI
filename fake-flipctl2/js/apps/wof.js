@@ -140,6 +140,18 @@ var WofScene = (function() {
         repaint();
     };
 
+    // Touchscreen: a tap picks a Flipper, a tap on the picked one shows its details (or closes them).
+    WofScene.prototype.handleTap = function(x, y) {
+        var list = this._state && !this._error ? this._state.flippers : [];
+        if (this._alertsBtn.toggled || !list.length) return true;
+        if (this._detailsBtn.toggled) return this.handleInput('ok');
+        var sel = this._index(), first = Math.max(0, Math.min(sel - 3, list.length - ROWS));
+        var i = Touch.row(y, LIST_Y, ROW_H, first);
+        if (i < 0 || i >= list.length || i >= first + ROWS) return true;
+        if (i !== sel) { this._picked = key(list[i]); return true; }
+        return this.handleInput('ok');
+    };
+
     function ago(s) {
         if (s < 60) return 'now';
         if (s < 3600) return Math.floor(s / 60) + ' min ago';

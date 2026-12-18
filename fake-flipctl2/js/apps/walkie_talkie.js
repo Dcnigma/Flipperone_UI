@@ -610,6 +610,15 @@ var WalkieTalkieScene = (function() {
         // register but a long hold wouldn't keep the art swapped).
     };
 
+    // Touchscreen: a tap on the vertical volume chip (197,5 11x83) sets the volume there.
+    WalkieTalkieScene.prototype.handleTap = function(x, y) {
+        if (x >= 192 && x < 214 && y < 93) {
+            var v = (5 + 83 - y) / 83 * 100;
+            this._setVolume(Math.round(v / this._volumeStep) * this._volumeStep);
+        }
+        return true;
+    };
+
     WalkieTalkieScene.prototype.render = function(canvas) {
         canvas.clear('#ffab3d');
         // Idle PNG is always painted first as the base layer.

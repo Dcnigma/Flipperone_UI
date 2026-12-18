@@ -154,6 +154,18 @@ var WifiMonitorScene = (function() {
         repaint();
     };
 
+    // Touchscreen: tap a network to select it, tap it again to open it.
+    WifiMonitorScene.prototype.handleTap = function(x, y) {
+        var list = this._list, top = UI.STATUS_BAR_H + TITLE_H + 2;
+        if (this._page !== 'networks' || this._error || !list.length) return true;
+        var sel = this._index(), first = Math.max(0, Math.min(sel - 3, list.length - LIST_ROWS));
+        var i = Touch.row(y, top, LIST_PITCH, first);
+        if (i < first || i >= list.length || i >= first + LIST_ROWS) return true;
+        if (i !== sel) { this._picked = list[i].mac; return true; }
+        this.handleInput('ok');
+        return true;
+    };
+
     WifiMonitorScene.prototype.render = function(canvas) {
         var ctx = canvas.ctx, F = HaxrcorpFont16, s = this._state, page = this._page, list = this._list;
         var titleY = UI.STATUS_BAR_H, top = titleY + TITLE_H;

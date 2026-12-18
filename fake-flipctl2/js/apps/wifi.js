@@ -680,6 +680,17 @@ var WifiScene = (function() {
                 }
                 return false;
             },
+            // Touchscreen: tap a network to select it, again to connect; a tap outside closes.
+            handleTap: function(x, y) {
+                if (self._modalConnecting) return;
+                var L = computeLayout(), nets = self._visibleNetworks, first = self._modalScroll;
+                if (x < FRAME_X || x >= FRAME_X + FRAME_W || y < L.topY || y >= L.frameY + L.frameH) return this.handleInput('back');
+                if (!self._scanLoaded || !nets.length) return;
+                var i = Touch.row(y, L.innerTop, ROW_PITCH, first);
+                if (i < first || i >= Math.min(nets.length, first + L.visibleCount)) return;
+                if (i !== self._modalSelected) self._modalSelected = i;
+                else this.handleInput('ok');
+            },
             render: function(canvas) {
                 var ctx = canvas.ctx;
                 // Semi-transparent overlay so the underlying page
@@ -1019,6 +1030,14 @@ var WifiScene = (function() {
                 }
                 return true;
             },
+            // Touchscreen: keys and buttons of the keyboard screen; a tap clears an error.
+            handleTap: function(x, y) {
+                if (connecting) return;
+                if (errorMsg) return this.handleInput('ok');
+                var r = screen.handleTap(x, y);
+                if (r === false) return this.handleInput('ok');
+                if (r === 'pop' && !connecting && self._modal) closeModal();
+            },
             render: function(canvas) {
                 screen.render(canvas);
                 var ctx = canvas.ctx;
@@ -1284,6 +1303,15 @@ var WifiScene = (function() {
                     return true;
                 }
                 return false;
+            },
+            // Touchscreen: tap a network to select it, again to open it; a tap outside closes.
+            handleTap: function(x, y) {
+                var L = computeLayout();
+                if (x < L.frameX || x >= L.frameX + L.frameW || y < L.topY || y >= L.frameY + L.frameH) return this.handleInput('back');
+                var i = y < L.innerTop ? -1 : Math.floor((y - L.innerTop + self._savedScroll) / ROW_PITCH);
+                if (i < 0 || i >= networks.length) return;
+                if (i !== self._savedSelected) { self._savedSelected = i; ensureVisible(); }
+                else this.handleInput('ok');
             },
             render: function(canvas) {
                 var ctx = canvas.ctx;
@@ -2002,6 +2030,19 @@ var WifiScene = (function() {
                 }
                 return false;
             },
+            // Touchscreen: tap a row to select it, again does what OK does; a tap outside closes.
+            handleTap: function(x, y) {
+                var L = computeLayout(), off = y - L.innerTop + Math.round(self._cdScrollPx);
+                if (x < FRAME_X || x >= FRAME_X + FRAME_W || y < L.topY || y >= L.frameY + L.frameH) return this.handleInput('back');
+                if (y < L.innerTop || y >= L.innerBottom) return;
+                for (var i = 0; i < L.rows.length; i++) {
+                    if (off < L.rowOffsets[i] || off >= L.rowOffsets[i] + rowHeightOf(L.rows[i])) continue;
+                    if (!L.rows[i].selectable) return;
+                    if (i !== self._cdSelected) { self._cdSelected = i; ensureSelectedVisible(); }
+                    else this.handleInput('ok');
+                    return;
+                }
+            },
             render: function(canvas) {
                 tickSnap();
                 var ctx = canvas.ctx;
@@ -2356,6 +2397,27 @@ var WifiScene = (function() {
                 return;
             }
         }
+    };
+
+    // Touchscreen: open modals take the tap; on the page a tap selects a row, a tap on the selected row is OK.
+    WifiScene.prototype.handleTap = function(x, y) {
+        if (this._modal) {
+            if (this._modal.handleTap) this._modal.handleTap(x, y);
+            return true;
+        }
+        var top = this.containerY;
+        for (var i = 0; i < this.items.length; i++) {
+            var item = this.items[i];
+            if (item.kind === 'divider') { top += 3; continue; }
+            var h = ROW_H + (item.isConnected ? 1 : 0);
+            if (y >= top && y < top + h) {
+                if (i !== this.selectedIndex) this.selectedIndex = i;
+                else this.handleInput('ok');
+                return true;
+            }
+            top += h;
+        }
+        return true;
     };
 
     WifiScene.prototype._drawToggleStatus = function(canvas, item, isSelected, x, w, y, color) {

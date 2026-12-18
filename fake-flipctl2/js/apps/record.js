@@ -1722,6 +1722,47 @@ var VoiceRecorderScene = (function() {
     var TITLE_TEXT_X   = 18;    // 14-px icon ends at col 15, then 2 px gap
     var TITLE_TEXT_DY  = 1;     // baseline drop below status-bar bottom
 
+    // Touchscreen: tap a row to select it, tap it again for OK; the gain chip's halves
+    // step down / up, a selected picker's chip ends step left / right; lists and modals too.
+    VoiceRecorderScene.prototype.handleTap = function(x, y) {
+        var m = this._installModal, CHIP_X = 256 - MenuDropdownLine.CHIP_WIDTH - 5, i;
+        if (this._infoModal.open) return false;
+        if (m.open) {
+            if (m.state === 'installing') return true;
+            var X = 53, Y = 37;
+            if (x < X || x >= X + 150 || y < Y || y >= Y + 70) return this.handleInput('back') || true;
+            if (x < X + 8 || x >= X + 142) return true;
+            if (y >= Y + 36 && y < Y + 50) m.buttonIndex = 0;
+            else if (y >= Y + 52 && y < Y + 66) m.buttonIndex = 1;
+            else return true;
+            return this.handleInput('ok') || true;
+        }
+        // Row tops, as in render: input gain at 43, then a 15 px pitch.
+        function rowY(k) { return 43 + k * 15; }
+        if (this._dropdownOpen) {
+            var picker = this._pickers[this._dropdownKey], row = -1;
+            for (i = 0; i < 5; i++) if (this._rowPickerKey(i) === this._dropdownKey) row = i;
+            var n = picker ? picker.options.length : 0, H = 14 * n + 1, chipY = rowY(row) + MenuDropdownLine.TOP_PAD;
+            var bodyY = chipY + H > 144 - 2 ? chipY + MenuDropdownLine.CHIP_HEIGHT - H : chipY;
+            var opt = Math.floor((y - bodyY - 1) / 14);
+            if (row < 0 || x < CHIP_X || x >= CHIP_X + MenuDropdownLine.CHIP_WIDTH || y < bodyY + 1 || opt >= n)
+                return this.handleInput('back') || true;
+            this._dropdownIndex = opt;
+            return this.handleInput('ok') || true;
+        }
+        var hit = Math.floor((y - 43) / 15);
+        if (y < 43 || hit >= (this._recording ? 1 : 5)) return true;
+        var was = hit === this._selectedRow, onChip = x >= CHIP_X;
+        this._selectedRow = hit;
+        if (hit === 0) return onChip ? (this.handleInput(x < CHIP_X + 90 ? 'left' : 'right') || true) : true;
+        if (!was) return true;
+        if (this._rowPickerKey(hit) && onChip) {
+            if (x < CHIP_X + 24) return this.handleInput('left') || true;
+            if (x >= CHIP_X + MenuDropdownLine.CHIP_WIDTH - 24) return this.handleInput('right') || true;
+        }
+        return this.handleInput('ok') || true;
+    };
+
     VoiceRecorderScene.prototype.render = function(canvas) {
         canvas.clear('#ffab3d');
         // (1) Standard status bar across the top. Empty title —

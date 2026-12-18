@@ -1661,6 +1661,74 @@ var VoiceRecorderFilesScene = (function() {
         }
     };
 
+    // Touchscreen: tap a recording to select it, tap it again to play it; player,
+    // Edit menu, Sort list and Delete dialog take taps on what they draw.
+    VoiceRecorderFilesScene.prototype.handleTap = function(x, y) {
+        var self = this, F = HaxrcorpFont16;
+        function inBox(bx, by, bw, bh) { return x >= bx && x < bx + bw && y >= by && y < by + bh; }
+        function act(a) { self.handleInput(a); return true; }
+        if (this._player.open) {
+            var p = this._player;
+            if (inBox(236, 41, 16, 48)) {                       // volume chip: level where tapped
+                var v = Math.max(0, Math.min(100, Math.round((87 - y) / 44 * 10) * 10));
+                if (v !== p.volume) { p.volume = v; this._postPlayerVolume(v); }
+                return true;
+            }
+            if (!inBox(4, 41, 228, 48)) return act('back');
+            if (y >= 55 && y < 71) {                            // progress bar: seek there
+                if (p.durationMs > 0 && (p.playing || p.paused)) {
+                    var to = Math.max(0, Math.min(1, (x - 10) / 216)) * p.durationMs;
+                    this._postPlayerSeek(Math.round(to - p.positionMs));
+                    p.positionMs = to;
+                }
+                return true;
+            }
+            if (y < 71) return act('ok');
+            var midW = F.textWidth('< -60s') + 7 + 7 + 7 + F.textWidth('+60s >');
+            var iconX = 4 + Math.floor((228 - midW) / 2) + F.textWidth('< -60s') + 7;
+            return act(x < iconX - 3 ? 'left' : x >= iconX + 10 ? 'right' : 'ok');
+        }
+        if (this._deleteModal.open) {
+            var fnW = F.textWidth(this._deleteModal.filename || '');
+            var W = Math.max(150, Math.max(Born2bSportyV2Medium.textWidth('Delete'), fnW) + 30);
+            var X = Math.floor((256 - W) / 2), Y = 37;
+            if (!inBox(X, Y, W, 70)) return act('back');
+            if (inBox(X + 8, Y + 34, W - 16, 14)) this._deleteModal.buttonIndex = 0;
+            else if (inBox(X + 8, Y + 50, W - 16, 14)) this._deleteModal.buttonIndex = 1;
+            else return true;
+            return act('ok');
+        }
+        if (this._editModal.open) {
+            var L = _computeEditLayout({ w: 256, h: 144 });
+            if (this._sortPopup.open) {
+                var n = SORT_OPTIONS.length, H = 14 * n + 1;
+                var bodyY = L.chipY + H > 144 - 2 ? L.chipY + L.CHIP_H - H : L.chipY;
+                var opt = Math.floor((y - bodyY - 1) / 14);
+                if (!inBox(L.chipX, bodyY + 1, L.CHIP_W, H - 2) || opt >= n) return act('back');
+                this._sortPopup.selectedIndex = opt;
+                return act('ok');
+            }
+            if (!inBox(L.X, L.Y, L.W, L.H)) return act('back');
+            var row = Math.floor((y - L.optsTop) / MODAL_OPT_H);
+            if (y < L.optsTop || row >= EDIT_MAIN_ITEMS.length) return true;
+            var was = this._editModal.selectedIndex === row;
+            this._editModal.selectedIndex = row;
+            if (EDIT_MAIN_ITEMS[row].id === 'sort' && x >= L.chipX && was) {
+                if (x < L.chipX + 12) return act('left');
+                if (x >= L.chipX + L.CHIP_W - 12) return act('right');
+            }
+            return act('ok');
+        }
+        if (this._infoModal.open || !this.items.length) return false;
+        var k = Touch.row(y, this.containerY, MenuLine.H + 1, this.scrollOffset);
+        if (k < 0 || k >= this.items.length || k >= this.scrollOffset + VISIBLE_COUNT) return true;
+        if (k === this.selectedIndex) return act('ok');
+        this.items[this.selectedIndex].state = MenuLine.STATE_DEFAULT;
+        this.selectedIndex = k;
+        this.items[k].state = MenuLine.STATE_SELECTED;
+        return true;
+    };
+
     VoiceRecorderFilesScene.prototype.render = function(canvas) {
         canvas.clear('#ffab3d');
         if (typeof UI !== 'undefined' && typeof UI.drawStatusBar === 'function') {

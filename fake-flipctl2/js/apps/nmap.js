@@ -274,6 +274,40 @@ var NmapScene = (function() {
         }
     };
 
+    // Touchscreen: options like the radio (label selects, < > change, value opens the list), tap a device to select, again to open.
+    NmapScene.prototype.handleTap = function(x, y) {
+        var top = UI.STATUS_BAR_H + TITLE_H, hosts = this._state ? this._state.hosts : [];
+        var chipX = 256 - MenuDropdownLine.CHIP_WIDTH - 5, chipW = MenuDropdownLine.CHIP_WIDTH;
+        if (this._dropdownKey) {
+            var rows = this._rows(), key = this._dropdownKey, n = this._pickers[key].options.length;
+            var at = rows.findIndex(function(r) { return r[0] === key; });
+            var k = Touch.row(y, top + at * ROW_PITCH + MenuDropdownLine.TOP_PAD + 1, 14, 0);
+            if (x >= chipX && x < chipX + chipW && k >= 0 && k < n) {
+                this._dropdownIndex = k;
+                this.handleInput('ok');
+            } else this.handleInput('back');
+            return true;
+        }
+        if (!hosts.length) this._page = 'options';
+        if (this._page === 'options') {
+            var r = Touch.row(y, top, ROW_PITCH, 0);
+            if (r < 0 || r >= this._rows().length) return true;
+            var was = r === this._row;
+            this._row = r;
+            if (x >= chipX && x < chipX + 40) this.handleInput('left');
+            else if (x >= chipX + chipW - 40 && x < chipX + chipW) this.handleInput('right');
+            else if (x >= chipX || was) this.handleInput('ok');
+            return true;
+        }
+        if (this._page !== 'hosts') return true;
+        var sel = Math.min(this._host, hosts.length - 1), first = Math.max(0, Math.min(sel - 3, hosts.length - LIST_ROWS));
+        var i = Touch.row(y, top + 2, LIST_PITCH, first);
+        if (i < first || i >= hosts.length || i >= first + LIST_ROWS) return true;
+        if (i !== sel) { this._host = i; return true; }
+        this.handleInput('ok');
+        return true;
+    };
+
     // ── Drawing ──
     NmapScene.prototype.render = function(canvas) {
         var ctx = canvas.ctx, F = HaxrcorpFont16, s = this._state;

@@ -129,6 +129,15 @@ var FlipperRemoteScene = (function() {
         this._send([[key, 'press']]);
     };
 
+    // Touchscreen: the Flipper screen is a d-pad, the middle is OK; the top bar closes (render).
+    FlipperRemoteScene.prototype.handleTap = function(x, y) {
+        var dx = x - W, dy = y - (SCREEN_Y + H);
+        if (!this._live) return true;
+        this.handleInput(Math.abs(dx) < 48 && Math.abs(dy) < 28 ? 'ok'
+            : Math.abs(dx) > Math.abs(dy) * 2 ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down'));
+        return true;
+    };
+
     FlipperRemoteScene.prototype.render = function(canvas) {
         var ctx = canvas.ctx, F = HaxrcorpFont16;
         function centred(t, y, c) { F.draw(ctx, t, Math.floor((canvas.w - F.textWidth(t)) / 2), y, c); }
@@ -140,6 +149,7 @@ var FlipperRemoteScene = (function() {
             return;
         }
         centred(this._name + '   L1 = close', 0, '#ffab3d');
+        Touch.add(0, 0, canvas.w, SCREEN_Y, 'esc');   // the status bar would send Back to the Flipper
         ctx.imageSmoothingEnabled = false;
         ctx.drawImage(this._screen, 0, SCREEN_Y, W * 2, H * 2);
     };

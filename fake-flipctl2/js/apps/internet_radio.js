@@ -890,6 +890,48 @@ var InternetRadioScene = (function() {
         }
     };
 
+    // Touchscreen: tap a row to select it, tap it again to open its list; on a selected
+    // picker the chip ends step left / right; the volume chip sets the level where tapped.
+    InternetRadioScene.prototype.handleTap = function(x, y) {
+        var m = this._installModal, i;
+        if (m.open) {
+            if (m.state === 'installing') return true;
+            var X = 53, Y = 37;
+            if (x < X || x >= X + 150 || y < Y || y >= Y + 70) return this.handleInput('back') || true;
+            if (x < X + 8 || x >= X + 142) return true;
+            if (y >= Y + 36 && y < Y + 50) m.buttonIndex = 0;
+            else if (y >= Y + 52 && y < Y + 66) m.buttonIndex = 1;
+            else return true;
+            return this.handleInput('ok') || true;
+        }
+        if (this._errorModal.open) return false;
+        var CHIP_X = 256 - MenuDropdownLine.CHIP_WIDTH - 5;
+        // Row tops, as in render: 15 px pitch, rows 3+ sit below the divider at y 78.
+        function rowY(k) { return k < 3 ? 29 + k * 15 : 80 + (k - 3) * 15; }
+        if (this._dropdownOpen) {
+            var picker = this._pickers[this._dropdownKey], rows0 = this._buildRows(), top = -1;
+            for (i = 0; i < rows0.length; i++) if (rows0[i].pickerKey === this._dropdownKey) top = rowY(i) + MenuDropdownLine.TOP_PAD + 1;
+            var opt = Math.floor((y - top) / 14);
+            if (!picker || top < 0 || x < CHIP_X || x >= CHIP_X + MenuDropdownLine.CHIP_WIDTH
+                    || y < top || opt >= picker.options.length) return this.handleInput('back') || true;
+            this._dropdownIndex = opt;
+            return this.handleInput('ok') || true;
+        }
+        var rows = this._buildRows(), hit = -1;
+        for (i = 0; i < rows.length; i++) if (y >= rowY(i) && y < rowY(i) + 15) hit = i;
+        if (hit < 0) return true;
+        var was = hit === this.selectedIndex, r = rows[hit];
+        this.selectedIndex = hit;
+        if (r.isVolume) {
+            if (x >= CHIP_X) this._setVolume(Math.round((x - CHIP_X) / MenuDropdownLine.CHIP_WIDTH * 100 / this._volumeStep) * this._volumeStep);
+            return true;
+        }
+        if (!was) return true;
+        if (x >= CHIP_X && x < CHIP_X + 24) return this.handleInput('left') || true;
+        if (x >= CHIP_X + MenuDropdownLine.CHIP_WIDTH - 24) return this.handleInput('right') || true;
+        return this.handleInput('ok') || true;
+    };
+
     InternetRadioScene.prototype.render = function(canvas) {
         canvas.clear('#ffab3d');
         // Standard status bar across the top — battery / wifi /
