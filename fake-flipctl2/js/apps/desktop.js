@@ -37,6 +37,16 @@ var DesktopScene = (function() {
         // null when not connected or no IPv4 yet.
         this.wifi = null;
         this._tempTimer = null;
+        // Home view: 'jar' (the Figma "Linux home screen idea": clock and
+        // the dolphin in a glass jar) or 'network' (the cards below).
+        // Left/right switches; the choice is kept.
+        this.view = localStorage.getItem('home.view') === 'network' ? 'network' : 'jar';
+        // From /api/system/stats: CPU busy %, memory in use %, uptime in s.
+        this.load = null;
+        this.mem = null;
+        this.uptime = null;
+        this._bob = 0;
+        this._animTimer = null;
 
         // Bottom-bar "Menu" button — visual affordance for the X
         // key (`edit` action) which opens the Main Menu via _onMenu().
@@ -149,6 +159,17 @@ var DesktopScene = (function() {
         this._fetchEthernet();
         this._fetchWifi();
         this._fetchCurrentTarget();
+        this._fetchSystem();
+    };
+
+    DesktopScene.prototype._fetchSystem = function() {
+        var self = this;
+        fetch('/api/system/stats', { cache: 'no-store' }).then(function(r) { return r.json(); }).then(function(d) {
+            self.load = typeof d.load === 'number' ? d.load : null;
+            self.mem = typeof d.mem === 'number' ? d.mem : null;
+            self.uptime = typeof d.uptime === 'number' ? d.uptime : null;
+            if (self.view === 'jar' && window.requestRender) window.requestRender();
+        }).catch(function() {});
     };
 
     // Pull /api/ethernet, keep one snapshot per connected interface,
@@ -261,11 +282,21 @@ var DesktopScene = (function() {
         this._fetchAllStats();
         var self = this;
         this._tempTimer = setInterval(function() { self._fetchAllStats(); }, BATTERY_TEMP_POLL_MS);
+        // The dolphin floats up and down (and the clock stays current).
+        this._animTimer = setInterval(function() {
+            if (self.view !== 'jar') return;
+            self._bob++;
+            if (window.requestRender) window.requestRender();
+        }, 450);
     };
     DesktopScene.prototype.exit = function() {
         if (this._tempTimer !== null) {
             clearInterval(this._tempTimer);
             this._tempTimer = null;
+        }
+        if (this._animTimer !== null) {
+            clearInterval(this._animTimer);
+            this._animTimer = null;
         }
     };
 
@@ -304,6 +335,12 @@ var DesktopScene = (function() {
         // (centre) as a primary-action alias.
         if (action === 'edit' || action === 'ok') {
             this._onMenu();
+            return;
+        }
+        if (action === 'left' || action === 'right') {
+            this.view = this.view === 'jar' ? 'network' : 'jar';
+            localStorage.setItem('home.view', this.view);
+            if (window.requestRender) window.requestRender();
             return;
         }
         // Right soft-key (`run` / b) → the "TV Media" button: brief
@@ -399,7 +436,42 @@ var DesktopScene = (function() {
             + 1 + HaxrcorpFont16.textWidth('C');
     }
 
+    // A tap on the jar: the dolphin tells how the device is doing.
+    // Anything else falls through to OK (the menu).
+    DesktopScene.prototype.handleTap = function(x, y) {
+        if (this.view !== 'jar' || typeof Dolphin === 'undefined' || typeof JarSprites === 'undefined') return false;
+        var J = JarSprites.jar;
+        if (x < J.x || x >= J.x + J.w || y < J.y || y >= J.y + J.h) return false;
+        Dolphin.say(this.sceneManager, [this._report()]);
+        return true;
+    };
+
+    DesktopScene.prototype._report = function() {
+        var bits = [], title = 'All good!';
+        if (this.cpuTempC !== null) bits.push('The CPU is at ' + Math.round(this.cpuTempC) + ' degrees');
+        if (this.load !== null) bits.push('busy ' + this.load + '%');
+        if (this.mem !== null) bits.push(this.mem + '% of the memory is in use');
+        var text = bits.length ? bits.join(', ') + '.' : 'Still reading the sensors.';
+        if (this.uptime !== null) {
+            var d = Math.floor(this.uptime / 86400), h = Math.floor(this.uptime % 86400 / 3600), m = Math.floor(this.uptime % 3600 / 60);
+            text += ' Up for ' + (d ? d + 'd ' + h + 'h' : h ? h + 'h ' + m + 'm' : m + ' minutes') + '.';
+        }
+        if (this.cpuTempC !== null && this.cpuTempC >= 75) title = "I'm hot!";
+        if (this.powerState === 'low' || this.powerState === 'usb') {
+            title = 'Power trouble!';
+            text = (this.powerState === 'low' ? 'The 5V supply is too low.' : 'A USB device draws too much.') + ' ' + text;
+        }
+        return { title: title, text: text };
+    };
+
     DesktopScene.prototype.render = function(canvas) {
+        if (this.view === 'jar' && typeof JarSprites !== 'undefined') {
+            this._renderJar(canvas);
+            this.menuBtn.render(canvas);
+            var tb = this._targetBtn();
+            if (tb) tb.render(canvas);
+            return;
+        }
         canvas.clear('#ffab3d');
 
         // Status bar — same style as the Main Menu (default dark theme).
@@ -551,6 +623,151 @@ var DesktopScene = (function() {
         // Desktop target (nothing until the target is known).
         var targetBtn = this._targetBtn();
         if (targetBtn) targetBtn.render(canvas);
+    };
+
+    // Big clock digits: 5x7 pixels drawn at 2x (about the size of the
+    // "13:37" in the Figma home screen).
+    var DIGITS = {
+        '0': [14, 17, 17, 17, 17, 17, 14], '1': [4, 12, 4, 4, 4, 4, 4], '2': [14, 17, 1, 2, 4, 8, 31],
+        '3': [31, 2, 4, 2, 1, 17, 14], '4': [2, 6, 10, 18, 31, 2, 2], '5': [31, 16, 30, 1, 1, 17, 14],
+        '6': [6, 8, 16, 30, 17, 17, 14], '7': [31, 1, 2, 4, 8, 8, 8], '8': [14, 17, 17, 14, 17, 17, 14],
+        '9': [14, 17, 17, 15, 1, 2, 12]
+    };
+    function bigWidth(text) {
+        var w = 0;
+        for (var i = 0; i < text.length; i++) w += (text[i] === ':' ? 2 : 10) + (i ? 2 : 0);
+        return w;
+    }
+    function drawBig(canvas, text, x, y, color) {
+        for (var i = 0; i < text.length; i++) {
+            if (i) x += 2;
+            if (text[i] === ':') {
+                canvas.drawRect(x, y + 4, 2, 2, color);
+                canvas.drawRect(x, y + 9, 2, 2, color);
+                x += 2;
+                continue;
+            }
+            var g = DIGITS[text[i]];
+            for (var row = 0; row < 7; row++) {
+                for (var col = 0; col < 5; col++) {
+                    if (g[row] & (16 >> col)) canvas.drawRect(x + col * 2, y + row * 2, 2, 2, color);
+                }
+            }
+            x += 10;
+        }
+    }
+
+    // A leader line from a reading to the jar: flat, then slanting to (x2, y2).
+    function leader(canvas, x0, x1, y, x2, y2, color) {
+        canvas.drawRect(Math.min(x0, x1), y, Math.abs(x1 - x0) + 1, 1, color);
+        var n = Math.max(Math.abs(x2 - x1), Math.abs(y2 - y));
+        for (var i = 1; i <= n; i++) {
+            canvas.drawRect(Math.round(x1 + (x2 - x1) * i / n), Math.round(y + (y2 - y) * i / n), 1, 1, color);
+        }
+    }
+
+    // "52.1°C" in the small font; gives the x where it ends.
+    function tempText(canvas, tempC, x, y) {
+        var F = HaxrcorpFont16, t = tempC.toFixed(1);
+        F.draw(canvas.ctx, t, x, y, '#000');
+        x += F.textWidth(t) + 1;
+        canvas.drawSprite(Icons.degree_symbol, x, y + 2, '#000');
+        x += Icons.degree_symbol.w + 1;
+        F.draw(canvas.ctx, 'C', x, y, '#000');
+        return x + F.textWidth('C');
+    }
+
+    // Small pictures the Figma screen has that icons.js has not.
+    function ramIcon(canvas, x, y) {
+        canvas.drawRect(x, y + 3, 14, 7, '#000');
+        canvas.drawRect(x + 1, y + 4, 12, 5, '#ffab3d');
+        for (var i = 0; i < 4; i++) canvas.drawRect(x + 2 + i * 3, y + 5, 2, 3, '#000');
+        for (var j = 0; j < 6; j++) canvas.drawRect(x + 1 + j * 2 + (j > 2 ? 1 : 0), y + 10, 1, 2, '#000');
+    }
+    function thermometer(canvas, x, y) {
+        canvas.drawRect(x + 2, y, 3, 1, '#000');
+        canvas.drawRect(x + 1, y + 1, 1, 11, '#000');
+        canvas.drawRect(x + 5, y + 1, 1, 11, '#000');
+        canvas.drawRect(x + 3, y + 5, 1, 8, '#6D6D6D');
+        canvas.drawRect(x + 1, y + 12, 5, 6, '#6D6D6D');
+        canvas.drawRect(x, y + 13, 7, 4, '#6D6D6D');
+        for (var i = 2; i < 11; i += 2) canvas.drawRect(x + 7, y + i, 2, 1, '#6D6D6D');
+    }
+
+    var DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    var BOB = [0, 0, -1, -1, -2, -2, -2, -1, -1, 0, 0, 1, 1, 1];
+
+    // The Figma "Linux home screen idea" (linux_desktop_v002): name and
+    // address at the top, the clock, four readings with lines to the jar.
+    DesktopScene.prototype._renderJar = function(canvas) {
+        var F = HaxrcorpFont16, ctx = canvas.ctx, GREY = '#6D6D6D', LINE = '#d98a1c';
+        canvas.clear('#ffab3d');
+        UI.drawStatusBar(canvas, '');
+
+        // Name, split at the first dash: "kali" / "raspberrypi".
+        var host = this.hostnameRaw || '', cut = host.indexOf('-');
+        var h1 = cut > 0 ? host.slice(0, cut) : host, h2 = cut > 0 ? host.slice(cut + 1) : '';
+        F.draw(ctx, h1, 28, 16, '#000');
+        if (h2) F.draw(ctx, h2, 28, 27, GREY);
+
+        // Address of the first link that has one, and its name under it.
+        var link = this.ethList.concat(this.wifi ? [this.wifi] : []).filter(function(l) { return l.ip4; })[0];
+        var ip = link ? link.ip4 : 'offline', dev = link ? link.name.toLowerCase() : '';
+        F.draw(ctx, ip, 245 - F.textWidth(ip), 16, link ? '#000' : GREY);
+        if (dev) F.draw(ctx, dev, 245 - F.textWidth(dev), 27, GREY);
+
+        // Clock and date.
+        var now = new Date();
+        var time = ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2);
+        drawBig(canvas, time, 122 - Math.floor(bigWidth(time) / 2), 17, '#000');
+        var date = DAYS[now.getDay()] + '  ' + MONTHS[now.getMonth()] + ' ' + now.getDate();
+        F.draw(ctx, date, 122 - Math.floor(F.textWidth(date) / 2), 33, GREY);
+
+        // Upper left: battery temperature, or memory when there is no battery.
+        if (this.batteryTempC !== null) {
+            F.draw(ctx, 'Temp', 28, 44, GREY);
+            canvas.drawSprite(Icons.battery_vertical, 14, 53, '#000');
+            leader(canvas, tempText(canvas, this.batteryTempC, 28, 55) + 3, 88, 58, 100, 70, LINE);
+        } else {
+            F.draw(ctx, 'Memory', 28, 44, GREY);
+            ramIcon(canvas, 10, 54);
+            var mem = this.mem === null ? '--' : this.mem + '%';
+            F.draw(ctx, mem, 28, 55, '#000');
+            leader(canvas, 28 + F.textWidth(mem) + 4, 88, 58, 100, 70, LINE);
+        }
+
+        // Lower left: CPU load.
+        F.draw(ctx, 'Load', 28, 99, GREY);
+        canvas.drawSprite(Icons.cpu_15px, 10, 107, '#000');
+        var load = this.load === null ? '--' : this.load + '%';
+        F.draw(ctx, load, 28, 110, '#000');
+        leader(canvas, 28 + F.textWidth(load) + 4, 88, 114, 100, 103, LINE);
+
+        // Upper right: power.
+        F.draw(ctx, this.powerWatts !== null ? 'Power usage' : 'Power', 195, 44, GREY);
+        var pw = this.powerWatts !== null ? this.powerWatts.toFixed(2) + ' W'
+               : ({ ok: '5V OK', low: '5V low!', usb: 'USB overload!' })[this.powerState] || '--';
+        var warn = this.powerState === 'low' || this.powerState === 'usb';
+        if (warn) canvas.drawRoundRect(193, 55, F.textWidth(pw) + 4, 12, 2, '#000');
+        F.draw(ctx, pw, 195, 55, warn ? '#ffab3d' : '#000');
+        if (!warn) canvas.drawSprite(Icons.power_usage, 199 + F.textWidth(pw), 52, '#000');
+        leader(canvas, 190, 157, 58, 146, 69, LINE);
+
+        // Lower right: CPU temperature.
+        F.draw(ctx, 'CPU', 195, 99, GREY);
+        var end = this.cpuTempC !== null ? tempText(canvas, this.cpuTempC, 195, 110) : 195 + F.textWidth('--');
+        if (this.cpuTempC === null) F.draw(ctx, '--', 195, 110, '#000');
+        thermometer(canvas, Math.max(end + 4, 224), 98);
+        leader(canvas, 190, 157, 114, 146, 103, LINE);
+
+        // The jar, and the dolphin floating in it.
+        var J = JarSprites.jar, D = JarSprites.dolphin, dy = BOB[this._bob % BOB.length];
+        canvas.drawSprite(J, J.x, J.y, '#000');
+        for (var i = 0; i < D.mask.length; i += 3) {
+            canvas.drawRect(D.x + D.mask[i + 1], D.y + dy + D.mask[i], D.mask[i + 2] - D.mask[i + 1], 1, '#ffab3d');
+        }
+        canvas.drawSprite(D, D.x, D.y + dy, '#000');
     };
 
     // Renders a single interface card. Two lines, each centered:

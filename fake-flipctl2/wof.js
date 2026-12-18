@@ -48,7 +48,11 @@ module.exports = function(opts) {
                 state.error = null;
             });
         });
-        c.stderr.on('data', function(d) { console.warn('[wof] ' + String(d).trim()); });
+        c.stderr.on('data', function(d) {
+            console.warn('[wof] ' + String(d).trim());
+            // A Python upgrade leaves WoF's .venv without its packages.
+            if (/ModuleNotFoundError/.test(d)) state.error = 'WoF needs a new .venv (Python changed)';
+        });
         function ended() {
             if (child !== c) return;
             child = null;

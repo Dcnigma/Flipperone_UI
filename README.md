@@ -55,6 +55,13 @@ at the bridge, a missing Wi-Fi country for the router). Settings > Dolphin
 turns tips on or off and shows them again. Pictures: `js/dolphin_sprites.js`,
 made from Figma exports by `fake-flipctl2/dolphin-to-js.py`.
 
+**Home screen** - the Figma "Linux home screen idea": clock and date, name and
+address, memory (or battery temperature), CPU load, power and CPU temperature,
+with lines to the dolphin floating in a glass jar. Tap the jar and the dolphin
+says how the device is doing. Left/right switches to the network view (every
+link with its IPv4 and IPv6). Numbers from `/api/system/stats`; the jar is cut
+from the Figma mockup by `fake-flipctl2/jar-to-js.py` into `js/jar_sprites.js`.
+
 **Files** - two panes for copying and moving, rename, delete, new folder, a
 text editor, USB sticks (mount and eject; Mac disks read-only), network
 folders (SMB), and an Admin switch for system folders.
@@ -118,6 +125,10 @@ Apps that miss a tool say so on screen. What they use:
 - Bluetooth: `bluez`, `python3-dbus`, `python3-gi`
 - Serial terminal: `python3-serial`; firmware updates use the official
   esptool, which `install.sh` puts in `/opt/esptool`
+- Wall of Flippers: [K3YOMI/Wall-of-Flippers](https://github.com/K3YOMI/Wall-of-Flippers)
+  in `~/Documents/Wall-of-Flippers` with its own `.venv`. After Kali moves to
+  a new Python, build that again: `python3 -m venv --clear .venv &&
+  .venv/bin/pip install -r requirements.txt` in that folder
 - Router: `hostapd`, `dnsmasq-base`, `nftables`, `unbound`, `iperf3` and Pi-hole
   v6, installed by `pi4/install-router.sh`
 

@@ -4,6 +4,29 @@
 var http = require('http');
 var fs = require('fs');
 var os = require('os');
+
+// Home screen numbers: CPU busy % since the last call, memory in use, uptime.
+var lastCpu = null;
+function systemStats() {
+    var t = { busy: 0, all: 0 };
+    os.cpus().forEach(function(c) {
+        var all = 0;
+        for (var k in c.times) all += c.times[k];
+        t.all += all;
+        t.busy += all - c.times.idle;
+    });
+    var load = null;
+    if (lastCpu && t.all > lastCpu.all) load = Math.round(100 * (t.busy - lastCpu.busy) / (t.all - lastCpu.all));
+    else load = Math.min(100, Math.round(100 * os.loadavg()[0] / os.cpus().length));
+    lastCpu = t;
+    var avail = null;
+    try {
+        var m = /MemAvailable:\s+(\d+)/.exec(fs.readFileSync('/proc/meminfo', 'utf8'));
+        if (m) avail = Number(m[1]) * 1024;
+    } catch (e) {}
+    var total = os.totalmem(), free = avail === null ? os.freemem() : avail;
+    return { load: load, mem: Math.round(100 * (total - free) / total), uptime: Math.round(os.uptime()) };
+}
 var path = require('path');
 var crypto = require('crypto');
 var util = require('util');
@@ -3750,7 +3773,9 @@ function serveStatic(req, res) {
             res.end('Not found');
             return;
         }
-        res.writeHead(200, { 'Content-Type': mime });
+        // no-cache: after a deploy a plain reload of the kiosk gets the new
+        // scripts (without it Chromium kept old ones until Ctrl+Shift+R).
+        res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': 'no-cache' });
         res.end(data);
     });
 }
@@ -4482,6 +4507,11 @@ var server = http.createServer(function(req, res) {
         var ct = getCpuTemp();
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify(ct || { tempC: null }));
+        return;
+    }
+    if (req.url === '/api/system/stats') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(systemStats()));
         return;
     }
     if (req.url === '/api/power/usage') {
