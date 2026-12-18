@@ -9,6 +9,23 @@ Flipper One UI, the Kali desktop or Kodi.
 > It builds on their open [flipperone-testing](https://github.com/flipperdevices/flipperone-testing)
 > repository (the `fake-flipctl2` UI and the test scripts, see [TESTING.md](TESTING.md)).
 
+## Screenshots
+
+| | |
+|:-:|:-:|
+| ![Home screen](docs/screenshots/home.png) | ![The dolphin reports](docs/screenshots/dolphin.png) |
+| Home screen: the dolphin in a glass jar | Tap the jar: the dolphin says how the Pi is doing |
+| ![Main menu](docs/screenshots/menu.png) | ![Boot menu](docs/screenshots/boot_menu.png) |
+| Main menu | Boot menu: Kali desktop, Kodi, Flipper One UI or Router |
+| ![Apps](docs/screenshots/apps.png) | ![Wireless apps](docs/screenshots/wireless.png) |
+| Apps, by group | Wireless: Wi-Fi monitor, Bluetooth, Marauder, Spectrum, Wall of Flippers |
+| ![Nmap](docs/screenshots/nmap.png) | ![Internet radio](docs/screenshots/radio.png) |
+| Nmap | Internet radio |
+| ![Settings > Dolphin](docs/screenshots/dolphin_settings.png) | |
+| Settings > Dolphin | |
+
+Screenshots are the 256 x 144 screen at 4x, taken in headless Chromium.
+
 ## Hardware
 
 - Raspberry Pi 4 (4 GB) with Kali Linux (arm64)
