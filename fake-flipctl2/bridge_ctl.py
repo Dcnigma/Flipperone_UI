@@ -61,10 +61,13 @@ def driver(name):
 
 
 def find_ports():
-    """The first two real Ethernet adapters."""
+    """The two ports chosen on the screen (BRIDGE_USE), else the first two real Ethernet adapters."""
     if os.environ.get('BRIDGE_PORTS'):                  # for tests
         names = os.environ['BRIDGE_PORTS'].split(',')
         return [n for n in names if os.path.exists('/sys/class/net/' + n)]
+    if os.environ.get('BRIDGE_USE'):
+        names = [n for n in os.environ['BRIDGE_USE'].split(',') if re.match(r'^(eth|en)[\w.-]*$', n)][:2]
+        return [n for n in names if os.path.exists('/sys/class/net/%s/device' % n) and driver(n) not in NOT_PORTS]
     return sorted(p.split('/')[4] for p in glob.glob('/sys/class/net/*/device')
                   if read(p[:-6] + 'type') == '1' and not os.path.exists(p[:-6] + 'phy80211')
                   and re.match(r'(eth|en)', p.split('/')[4]) and driver(p.split('/')[4]) not in NOT_PORTS)[:2]
@@ -185,6 +188,13 @@ class Bridge:
             self.must('ip', 'link', 'set', p, 'master', BRIDGE)
             run('ip', 'link', 'set', p, 'up')
         ipv6(BRIDGE, False)
+        # Never answer address questions on the bridge: the router would then
+        # send this device's Wi-Fi traffic down the bridge cable.
+        try:
+            with open('/proc/sys/net/ipv4/conf/%s/arp_ignore' % BRIDGE, 'w') as f:
+                f.write('8')
+        except OSError:
+            pass
         self.must('ip', 'link', 'set', BRIDGE, 'up')
         self.up, self.error = True, None
         self.router = self.router or ports[0]

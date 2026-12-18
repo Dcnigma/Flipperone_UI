@@ -338,6 +338,9 @@ var MenuScene = (function() {
                                  iconAnimated: (typeof AnimatedIcons !== 'undefined')
                                      ? AnimatedIcons.walkie_talkie
                                      : null },
+            'Serial terminal': { factory:      function(sm) { return new SerialTerminalScene(sm); },
+                                 icon:         SerialTerminalScene.ICON,
+                                 iconAnimated: null },
             'TV Media Box':    { factory:      function(sm) { return new TVMediaBoxScene(sm); },
                                  // Media glyph (grayscale), matching the
                                  // app's title bar + App Switcher card.
@@ -345,7 +348,7 @@ var MenuScene = (function() {
                                      ? Icons.media : null,
                                  iconAnimated: null }
         };
-        var order = ['Internet radio', 'Spectrum', 'Wardriving', 'Satellites', 'Nmap', 'Network traffic', 'Network bridge', 'Wi-Fi monitor', 'Bluetooth', 'Flipper remote', 'Wall of Flippers', 'Camera', 'Voice recorder', 'Walkie Talkie', 'TV Media Box'];
+        var order = ['Internet radio', 'Spectrum', 'Wardriving', 'Satellites', 'Nmap', 'Network traffic', 'Network bridge', 'Wi-Fi monitor', 'Bluetooth', 'Flipper remote', 'Wall of Flippers', 'Camera', 'Voice recorder', 'Walkie Talkie', 'TV Media Box', 'Serial terminal'];
         // With the TV Media Box target active, that app lives in the
         // main menu's first slot — drop it from Apps to avoid showing
         // it twice.
@@ -358,9 +361,10 @@ var MenuScene = (function() {
             ['Network',  ['Nmap', 'Network traffic', 'Network bridge']],
             ['Wireless', ['Wi-Fi monitor', 'Bluetooth', 'Spectrum', 'Wall of Flippers', 'Flipper remote']],
             ['GPS',      ['Wardriving', 'Satellites']],
-            ['Media',    ['Internet radio', 'Camera', 'Voice recorder', 'Walkie Talkie', 'TV Media Box']]
+            ['Media',    ['Internet radio', 'Camera', 'Voice recorder', 'Walkie Talkie', 'TV Media Box']],
+            ['Tools',    ['Serial terminal']]
         ];
-        var ICONS = { 'Network': Icons.network, 'Wireless': Icons.wifi, 'GPS': SatellitesScene.ICON, 'Media': Icons.media };
+        var ICONS = { 'Network': Icons.network, 'Wireless': Icons.wifi, 'GPS': SatellitesScene.ICON, 'Media': Icons.media, 'Tools': SerialTerminalScene.ICON };
 
         function group(title, names) {
             names = names.filter(function(n) { return order.indexOf(n) >= 0; });

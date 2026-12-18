@@ -183,14 +183,18 @@ var DesktopScene = (function() {
             }
             for (var i = 0; i < list.length; i++) {
                 var f = list[i];
-                if (!f || !Array.isArray(f.ip4) || f.ip4.length === 0) continue;
+                if (!f) continue;
+                var hasIp = Array.isArray(f.ip4) && f.ip4.length > 0;
+                // Also a cable without an address of its own (e.g. a port of the bridge).
+                if (!hasIp && !f.cable) continue;
                 // Skip USB-gadget Ethernet on Desktop — only "real"
                 // physical ports earn a card here.
                 if (/^flipusb\d*$/i.test(String(f.name || ''))) continue;
+                var ip6 = (f.ip6 || []).filter(function(a) { return !/^fe80:/i.test(a); });
                 snaps.push({
                     name: friendlyName(f.name),
-                    ip4: stripCidr(f.ip4[0]),
-                    ip6: f.ip6 && f.ip6.length ? stripCidr(f.ip6[0]) : ''
+                    ip4: hasIp ? stripCidr(f.ip4[0]) : (f.bridged ? 'in bridge' : 'no address'),
+                    ip6: hasIp && ip6.length ? stripCidr(ip6[0]) : ''
                 });
             }
             // Cheap shallow comparison so we only repaint on real changes.

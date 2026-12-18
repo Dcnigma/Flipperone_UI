@@ -769,6 +769,8 @@ async function refreshEthernet() {
         }
         var carrier = readSysInt('/sys/class/net/' + name + '/carrier');
         if (carrier === 0) info.state = 'disconnected (no carrier)';
+        info.cable = carrier === 1;
+        info.bridged = fs.existsSync('/sys/class/net/' + name + '/brport');     // a port of the network bridge
 
         info.speed = null;
         if (carrier !== 0) {
@@ -3504,6 +3506,7 @@ var traffic = require('./traffic')({
     dir: process.env.TRAFFIC_DIR || path.join(MEDIA_BASE, 'traffic'), owner: MEDIA_USER
 });
 var bridge = require('./bridge')();
+var serialPorts = require('./serial')();
 var files = require('./files')(MEDIA_USER, MEDIA_BASE);
 var settingsInfo = require('./settings_info')({ repo: path.resolve(__dirname, '..'), user: MEDIA_USER, files: files, cpuTemp: function() { return getCpuTemp(); }, supply: function() { return getPowerUsage(); } });
 var flipperRemote = require('./flipper_remote')();
@@ -5848,6 +5851,34 @@ var server = http.createServer(function(req, res) {
     }
 
     // ── /api/bridge ── GET → state; POST start | stop → state. Stays on until stopped
+    // ── /api/serial ── GET ?since=N → ports, output after N, firmware job; POST {cmd,...}
+    if (/^\/api\/serial(\?since=\d+)?$/.test(req.url) && req.method === 'GET') {
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify(serialPorts.state((req.url.split('since=')[1]) || 0)));
+        return;
+    }
+    if (req.url === '/api/serial' && req.method === 'POST') {
+        if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host || '')
+            || req.headers.origin && req.headers.origin !== 'http://' + req.headers.host
+            || !/^application\/json/.test(req.headers['content-type'] || '')) { res.writeHead(403); res.end('{"error":"Not allowed"}'); return; }
+        readJsonBody(req, function(err, data) {
+            var r = serialPorts.command(data);
+            res.writeHead(r.error ? 400 : 200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify(r));
+        });
+        return;
+    }
+    if (req.url === '/api/bridge/ports' && req.method === 'POST') {
+        if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host || '')
+            || req.headers.origin && req.headers.origin !== 'http://' + req.headers.host
+            || !/^application\/json/.test(req.headers['content-type'] || '')) { res.writeHead(403); res.end('{"error":"Not allowed"}'); return; }
+        readJsonBody(req, function(err, data) {
+            var r = bridge.choose(data && data.ports);
+            res.writeHead(r.error ? 400 : 200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify(r));
+        });
+        return;
+    }
     if (req.url === '/api/bridge' && req.method === 'GET'
         || (req.url === '/api/bridge/start' || req.url === '/api/bridge/stop') && req.method === 'POST') {
         if (/start$/.test(req.url)) bridge.start();

@@ -27,9 +27,12 @@ module.exports = function() {
         }
         return makers[mac.replace(/:/g, '').slice(0, 6).toUpperCase()] || '';
     }
-    function ports() {
-        var base = '/sys/class/net/';
-        function read(p) { try { return fs.readFileSync(p, 'utf8').trim(); } catch (e) { return null; } }
+    var CHOICE = '/var/lib/flipper-ui/bridge.json';
+    function read(p) { try { return fs.readFileSync(p, 'utf8').trim(); } catch (e) { return null; } }
+    /** Every Ethernet adapter that can be a port: name, cable, speed, built-in or USB, own connection. */
+    function candidates() {
+        var base = '/sys/class/net/', routes = '';
+        try { routes = childProcess.execFileSync('ip', ['-4', 'route', 'show', 'default'], { encoding: 'utf8', timeout: 2000 }); } catch (e) {}
         try {
             return fs.readdirSync(base).filter(function(n) {
                 var driver = '';
@@ -37,10 +40,24 @@ module.exports = function() {
                 // Phones and modems sharing internet look like Ethernet, but are no ports.
                 return /^(eth|en)/.test(n) && fs.existsSync(base + n + '/device') && !fs.existsSync(base + n + '/phy80211')
                     && ['ipheth', 'rndis_host', 'qmi_wwan', 'cdc_mbim', 'huawei_cdc_ncm'].indexOf(driver) < 0;
-            }).sort().slice(0, 2).map(function(n) {
-                return { name: n, link: read(base + n + '/carrier') === '1', speed: Math.max(0, +read(base + n + '/speed') || 0) };
+            }).sort().map(function(n) {
+                var usb = /\/usb\d/.test(fs.realpathSync(base + n + '/device'));
+                return {
+                    name: n, link: read(base + n + '/carrier') === '1', speed: Math.max(0, +read(base + n + '/speed') || 0),
+                    usb: usb,
+                    own: new RegExp('\\bdev ' + n + '\\b').test(routes)      // this device's own way to the network
+                };
             });
         } catch (e) { return []; }
+    }
+    function chosen() {
+        var all = candidates().map(function(p) { return p.name; }), c = null;
+        try { c = JSON.parse(read(CHOICE)).ports; } catch (e) {}
+        return Array.isArray(c) && c.length === 2 && c.every(function(n) { return all.indexOf(n) >= 0; }) ? c : null;
+    }
+    function ports() {
+        var all = candidates(), c = chosen();
+        return c ? c.map(function(n) { return all.filter(function(p) { return p.name === n; })[0]; }) : all.slice(0, 2);
     }
 
     return {
@@ -48,7 +65,8 @@ module.exports = function() {
             if (child) return;
             error = null;
             startedAt = Date.now();
-            var buf = '', c = child = spawn('python3', ['-B', SCRIPT], { stdio: ['pipe', 'pipe', 'pipe'] });
+            var use = ports().map(function(p) { return p.name; }).join(',');
+            var buf = '', c = child = spawn('python3', ['-B', SCRIPT], { stdio: ['pipe', 'pipe', 'pipe'], env: Object.assign({}, process.env, { BRIDGE_USE: use }) });
             c.stdin.on('error', function() {});
             c.stdout.setEncoding('utf8');
             c.stdout.on('data', function(d) {
@@ -72,12 +90,26 @@ module.exports = function() {
             child = state = error = null;
             if (c) c.kill('SIGTERM');       // puts the ports back
         },
+        /** Two adapter names chosen on the screen; only while the bridge is off. */
+        choose: function(names) {
+            if (child) return { error: 'Stop the bridge first' };
+            var all = candidates().map(function(p) { return p.name; });
+            if (!Array.isArray(names) || names.length !== 2 || names[0] === names[1]
+                || !names.every(function(n) { return all.indexOf(n) >= 0; })) return { error: 'Choose two different ports' };
+            try {
+                fs.mkdirSync(path.dirname(CHOICE), { recursive: true });
+                fs.writeFileSync(CHOICE, JSON.stringify({ ports: names }) + '\n');
+            } catch (e) { return { error: 'Cannot save' }; }
+            return { ok: true };
+        },
         state: function() {
             var r = { state: child ? 'checking' : 'off', error: error, devices: [] };
             if (child && state) Object.assign(r, state);
             if (!r.ports || !r.ports.length) r.ports = ports();
             r.devices.forEach(function(d) { d.maker = maker(d.mac); });
             r.seconds = child ? Math.round((Date.now() - startedAt) / 1000) : 0;
+            r.candidates = candidates();
+            r.chosen = chosen();
             return r;
         }
     };

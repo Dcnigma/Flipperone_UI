@@ -34,6 +34,7 @@ network connections with IPv4 and IPv6.
 | Wireless | Wi-Fi monitor, Bluetooth, Spectrum (Wi-Spy), Wall of Flippers, Flipper remote |
 | GPS | Wardriving, Satellites |
 | Media | Internet radio, Camera, Voice recorder, Walkie Talkie, TV Media Box |
+| Tools | Serial terminal (USB serial devices; ESP32 firmware: Marauder, your own `.bin` files from `~/Firmware`, backups) |
 
 **Files** - two panes for copying and moving, rename, delete, new folder, a
 text editor, USB sticks (mount and eject; Mac disks read-only), network
@@ -42,7 +43,8 @@ folders (SMB), and an Admin switch for system folders.
 **Network** - Wi-Fi, Ethernet, routing info with a connection check, 4G modem
 or a phone shared over USB (iPhone and Android).
 
-**Settings** - System info, Battery / power info, Disk info (SD card, USB
+**Settings** - System info, Bluetooth (pair speakers, mice, controllers),
+Audio (where sound goes, also for Kodi and Kali), Battery / power info, Disk info (SD card, USB
 sticks, network folders), Update (from a git repository you choose),
 Reboot.
 
@@ -94,6 +96,9 @@ Apps that miss a tool say so on screen. What they use:
 - Spectrum: `spectools` (Wi-Spy)
 - Media and sound: `ffmpeg`, `mpg123`, `alsa-utils`
 - TV Media Box: `v4l-utils` (cec-ctl), `edid-decode`
+- Bluetooth: `bluez`, `python3-dbus`, `python3-gi`
+- Serial terminal: `python3-serial`; firmware updates use the official
+  esptool, which `install.sh` puts in `/opt/esptool`
 
 ## Layout
 

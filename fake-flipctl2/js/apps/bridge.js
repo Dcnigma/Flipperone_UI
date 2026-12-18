@@ -43,6 +43,9 @@ var BridgeScene = (function() {
         this._error = 'Starting...';
         this._trafficBtn = new UI.MiddleButton('Traffic', 1, 48, 4, 'edit');
         this._startBtn   = new UI.RightButton('Start', 48, 'run');
+        this._portsBtn   = new UI.MiddleButton('Ports', 1, 48, 4, 'edit');
+        this._portsBtn.x = 152;
+        this._menu = null;          // choosing the two ports
     }
     BridgeScene.ICON = ICON;
 
@@ -85,16 +88,52 @@ var BridgeScene = (function() {
         });
     };
 
+    function kind(p) { return p.usb ? 'USB' : 'built-in'; }
+    /** Every pair of adapters, the chosen one first selected. */
+    BridgeScene.prototype._openPorts = function() {
+        var self = this, c = this._state.candidates || [], items = [], index = 0;
+        var now = (this._state.ports || []).map(function(p) { return p.name; }).join('+');
+        for (var i = 0; i < c.length; i++) for (var j = i + 1; j < c.length; j++) (function(a, b) {
+            if ([a.name, b.name].join('+') === now) index = items.length;
+            items.push([a.name + ' + ' + b.name + '  (' + kind(a) + ', ' + kind(b) + ')', function() {
+                fetch('/api/bridge/ports', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ports: [a.name, b.name] }) })
+                    .then(function(r) { return r.json(); }).then(function(d) { if (d.error) self._note = d.error; self._request(''); });
+            }]);
+        })(c[i], c[j]);
+        if (!items.length) { this._note = 'Needs two Ethernet adapters'; return; }
+        this._menu = { title: 'Bridge between', items: items, index: index };
+    };
+
     BridgeScene.prototype.handleInput = function(action) {
         var s = this._state;
+        if (this._menu) {
+            var m = this._menu;
+            if (action === 'up') m.index = (m.index + m.items.length - 1) % m.items.length;
+            else if (action === 'down') m.index = (m.index + 1) % m.items.length;
+            else if (action === 'ok' || action === 'run') { this._menu = null; m.items[m.index][1](); }
+            else if (action === 'back' || action === 'esc' || action === 'edit') this._menu = null;
+            repaint();
+            return;
+        }
         if (action === 'back' || action === 'esc') return 'pop';
         if (!s) return;
+        this._note = '';
+        if (action === 'edit' && s.state === 'off') { this._openPorts(); repaint(); return; }
         if (action === 'run') this._request(s.state === 'off' ? '/start' : '/stop');
         if (action === 'edit' && s.state === 'on') {
             TrafficScene.choose('bridge');
             this.sceneManager.push(new TrafficScene(this.sceneManager));
         }
         repaint();
+    };
+
+    // Touchscreen: in the ports list a tap picks a pair, outside closes it.
+    BridgeScene.prototype.handleTap = function(x, y) {
+        if (!this._menu) return true;
+        var i = FilesScene.menuAt(this._menu, x, y);
+        if (i < 0) { this._menu = null; return true; }
+        this._menu.index = i;
+        return this.handleInput('ok');
     };
 
     BridgeScene.prototype.render = function(canvas) {
@@ -133,10 +172,12 @@ var BridgeScene = (function() {
             middle(!p.link ? 'no cable' : p.speed >= 1000 ? p.speed / 1000 + ' Gb/s' : p.speed + ' Mb/s', x + 23, y + 30);
         });
 
-        var lines;
-        if (s.error) lines = ['Failed: ' + s.error];
+        var lines, own = ports.filter(function(p) { return p && p.own; })[0];
+        if (this._note) lines = [this._note];
+        else if (s.error) lines = ['Failed: ' + s.error];
         else if (s.state === 'missing' || ports.length < 2) lines = ['Needs two Ethernet ports.', 'Plug in the USB Ethernet adapter.'];
         else if (s.state === 'loop') lines = ['Both cables go to the same network!', 'Move one of them to your device.', 'The bridge then starts by itself.'];
+        else if (s.state === 'off' && own) lines = [own.name + ' is this device\'s own cable connection.', 'While bridging it uses Wi-Fi. Ports changes it.'];
         else if (s.state === 'off') lines = ['One cable to the router, one to the device.', 'It loses its connection when you stop.'];
         else if (s.state === 'checking') lines = ['Checking the cables first...'];
         else if (!passing) lines = ports.every(function(p) { return p.link; }) ? ['Cable found, starting in a few seconds...'] : ['Plug in both cables.'];
@@ -150,6 +191,11 @@ var BridgeScene = (function() {
         this._startBtn.text = s.state === 'off' ? 'Start' : 'Stop';
         this._startBtn.render(canvas);
         if (on) this._trafficBtn.render(canvas);
+        if (s.state === 'off' && (s.candidates || []).length >= 2) this._portsBtn.render(canvas);
+        if (this._menu) {
+            canvas.drawRect(0, 0, canvas.w, canvas.h, 'rgba(255,255,255,0.75)');
+            FilesScene.drawMenu(canvas, this._menu);
+        }
     };
 
     return BridgeScene;
