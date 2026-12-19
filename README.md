@@ -1,191 +1,45 @@
-# Flipper One UI on a Raspberry Pi 4
+# Flipper One Kodi skin
 
-A DIY take on the **Flipper One** interface, running on a Raspberry Pi 4 with
-Kali Linux and a 7" touchscreen. It boots into a pixel-art, amber-on-black UI
-(256 x 144, drawn 4x on a 1024 x 600 panel) with a boot menu that starts the
-Flipper One UI or the Kali desktop.
+`skin.flipper.one` is a copy of Estuary, Kodi 21.3's default skin
+(xbmc/xbmc tag 21.3-Omega, `addons/skin.estuary`), with its images as
+loose PNGs in `media/` instead of packed `.xbt` files, so they can be
+edited. Licence: CC BY-SA 4.0 / GPL 2.0 (LICENSE.txt), as Estuary.
 
-> Unofficial fan project, not made by or affiliated with Flipper Devices.
-> It builds on their open [flipperone-testing](https://github.com/flipperdevices/flipperone-testing)
-> repository (the `fake-flipctl2` UI and the test scripts, see [TESTING.md](TESTING.md)).
+Changed from Estuary so far:
 
-## Screenshots
+- Flipper orange instead of blue, and an orange-brown background
+  (`colors/defaults.xml`).
+- The Flipper logo in place of Kodi's on the home screen
+  (`media/flipper_logo.png`, from `tools/flipper_logo_white.png`).
+- Main menu: Videos right after Movies, then YouTube: YouTube TV
+  (youtube.com/tv) in its own Chromium with Ghostery, full-screen on the
+  TV over Kodi; the TV Media Box app is its remote and has Close YT. It
+  asks the Flipper server (`/api/youtube/start`). In LibreELEC (no
+  browser) it opens the Kodi YouTube add-on instead, or offers to
+  install it; `extras/youtube.py` decides. The add-on only has Kodi's
+  plain lists: the youtube.com/tv look needs the browser, so Kali only.
+  To come closer, the skin shows the add-on's folders as a wall of 16:9
+  thumbnails (`View_520_YouTubeWall.xml`, only for plugin.video.youtube,
+  first list view in MyVideoNav). Pick another view in the side menu
+  (left) and Kodi remembers that per folder. Hide it in Skin settings >
+  Main menu items.
 
-| | |
-|:-:|:-:|
-| ![Home screen](docs/screenshots/home.png) | ![The dolphin reports](docs/screenshots/dolphin.png) |
-| Home screen: the dolphin in a glass jar | Tap the jar: the dolphin says how the Pi is doing |
-| ![Main menu](docs/screenshots/menu.png) | ![Boot menu](docs/screenshots/boot_menu.png) |
-| Main menu | Boot menu: Kali desktop, Flipper One UI, Router and the other systems |
-| ![Apps](docs/screenshots/apps.png) | ![Wireless apps](docs/screenshots/wireless.png) |
-| Apps, by group | Wireless: Wi-Fi monitor, Bluetooth, Marauder, Spectrum, Wall of Flippers |
-| ![Nmap](docs/screenshots/nmap.png) | ![Internet radio](docs/screenshots/radio.png) |
-| Nmap | Internet radio |
-| ![Settings > Dolphin](docs/screenshots/dolphin_settings.png) | ![SSH](docs/screenshots/ssh.png) |
-| Settings > Dolphin | Network > SSH: on or off, where to log in |
-| ![Passport](docs/screenshots/passport.png) | |
-| Settings > Passport: level, XP and mood | |
+`tools/make-images.py` makes the logo and the YouTube icon (run it on the
+Pi, which has PIL: `python3 make-images.py <skin folder>`).
 
-Screenshots are the 256 x 144 screen at 4x, taken in headless Chromium.
+Where things are:
 
-## Hardware
+- `xml/` - the screens. `Home.xml` is the main menu, `Includes*.xml`
+  shared parts, `Variables.xml`, `DialogButtonMenu.xml` (power menu).
+- `colors/defaults.xml` - colour names; `themes/` - colour themes.
+- `media/` - images, `fonts/` + `xml/Font.xml` - fonts.
+- `addon.xml` - id, name, version, supported resolutions.
 
-- Raspberry Pi 4 (4 GB) with Kali Linux (arm64)
-- 7" 1024 x 600 DSI touchscreen (Goodix)
-- A game controller (a DualShock 4 / PS5-style pad works), or a keyboard
-- Optional: USB Ethernet adapter, GPS receiver, Wi-Spy, USB camera and
-  microphone, a 4G modem or a phone for USB tethering, a UPS hat
+On the Pi it lives in the shared add-ons folder (`kodi/addons` on the
+Media partition), so Kali's Kodi and the TV Media Box use the same copy.
+Deploy after a change:
 
-## What it does
+    rsync -rt --delete kodi-skin/skin.flipper.one/ kali@<pi>:/media/MEDIA/kodi/addons/skin.flipper.one/
 
-**Boot menu** - starts the Flipper One UI, the Kali desktop (Xfce) or the
-Router, with a default that starts after a countdown. Leaving Kali brings the
-menu back. On a card set up as in [pi4/multiboot.md](pi4/multiboot.md) it also
-starts Raspberry Pi OS, the TV Media Box (LibreELEC, HDMI only) and OpenWrt,
-each from its own partitions; they start once, and the next start is the
-Flipper UI again. Kodi in Kali runs from Apps > TV Media Box: Kodi on the TV,
-this screen its remote. Its Flipper One skin ([kodi-skin/](kodi-skin/)) also
-opens YouTube TV on the TV, with Ghostery blocking ads; the same remote
-drives it, and Close YT returns to Kodi.
-
-**Router** (boot profile, like Flipper One's Router target) - shares this
-device's internet (Ethernet, Wi-Fi or a 4G modem) with its own network
-10.77.0.0/24: a Wi-Fi access point beside the Wi-Fi connection (same channel)
-and chosen Ethernet ports, say the TV on the USB adapter. DHCP, NAT, an iperf3
-server on 10.77.0.1, and a firewall: its devices reach only DNS, DHCP and
-iperf3 on this device. Names come from Pi-hole (ad blocking), which asks Unbound
-(no Google or provider DNS). Pages: Router (Wi-Fi name and password, Setup),
-Devices, Pi-hole (today's numbers, Pause). Back stops it. Settings, with the
-Wi-Fi password, are in `/var/lib/flipper-ui/router.json`. Set up with
-`sudo bash pi4/install-router.sh`. A 5 GHz access point needs the Wi-Fi
-country (Setup); the bridge and the router cannot run together.
-
-**Main page** - power state (5 V OK / low / USB overload), CPU temperature,
-network connections with IPv4 and IPv6.
-
-**SSH** (main menu > Network > SSH, after the Figma flipper_ssh_ui frames):
-turns the SSH server on or off, also for the next boot, and shows where to log
-in (`user@address`), open sessions, storage and disk speed. Turning it off
-while someone is logged in asks first; open sessions stay, new logins are
-refused. Only this device's own screen can switch it (`/api/ssh`).
-
-**Passport** (Settings > Passport): the dolphin as a pet. Opening an app
-gives 2 XP (3 times a day per app), a first-ever app 10 more, the first app
-of a day 5; levels 1 to 10 at 0, 50, 150, 300 ... 3000 XP, and the dolphin
-says so on a new level. Its mood drops about 1.5 an hour when the device sits
-unused and rises with use and with Pet (once every 30 minutes). On the home
-screen a sad dolphin rests on the floor of the jar. Kept in
-`/var/lib/flipper-ui/passport.json` (`/api/passport`).
-
-**Apps**, grouped:
-
-| Group | Apps |
-|---|---|
-| Network | Nmap, Network traffic, Network bridge |
-| Wireless | Wi-Fi monitor, Bluetooth, Marauder (ESP32 on USB: Wi-Fi and Bluetooth scans, channel map), Spectrum (Wi-Spy), Wall of Flippers, Flipper remote |
-| GPS | Wardriving, Satellites |
-| Media | Internet radio, Camera, Voice recorder, Walkie Talkie, TV Media Box |
-| Tools | Serial terminal (USB serial devices; ESP32 firmware: Marauder, your own `.bin` files from `~/Firmware`, backups) |
-
-**Dolphin** - the advisor from Flipper One's Figma design: a talking dolphin
-portrait with a speech bubble. It greets you and gives a tip the first time an
-app opens, and warns at the right moment (Nmap scanning all 65535 ports, a loop
-at the bridge, a missing Wi-Fi country for the router). Settings > Dolphin
-turns tips on or off and shows them again. Pictures: `js/dolphin_sprites.js`,
-made from Figma exports by `fake-flipctl2/dolphin-to-js.py`.
-
-**Home screen** - the Figma "Linux home screen idea": clock and date, name and
-address, memory (or battery temperature), CPU load, power and CPU temperature,
-with lines to the dolphin floating in a glass jar. Tap the jar and the dolphin
-says how the device is doing. Left/right switches to the network view (every
-link with its IPv4 and IPv6). Numbers from `/api/system/stats`; the jar is cut
-from the Figma mockup by `fake-flipctl2/jar-to-js.py` into `js/jar_sprites.js`.
-
-**Files** - two panes for copying and moving, rename, delete, new folder, a
-text editor, USB sticks (mount and eject; Mac disks read-only), network
-folders (SMB), and an Admin switch for system folders.
-
-**Network** - Wi-Fi, Ethernet, routing info with a connection check, 4G modem
-or a phone shared over USB (iPhone and Android).
-
-**Settings** - System info, Bluetooth (pair speakers, mice, controllers),
-Audio (where sound goes, also for Kodi and Kali), Battery / power info, Disk info (SD card, USB
-sticks, network folders), Update (from a git repository you choose),
-Reboot.
-
-## Controls
-
-| Controller | Keyboard | Does |
-|---|---|---|
-| D-pad | Arrow keys | Move |
-| Cross | Enter / K | OK |
-| Circle | Backspace / Esc / N | Back |
-| Triangle | B | Main action of a screen |
-| Square | X | Edit / second action |
-| Share | V | Delete / options |
-| PS | Tab / H | App switcher |
-| L1 | Z | Esc |
-| R1 | A | Push to talk (Walkie Talkie) |
-| Options | C | Power menu |
-
-**Touchscreen**: tap the bottom buttons, menu rows and keyboard keys, swipe up
-and down to scroll, tap the status bar or swipe in from the left edge to go
-back.
-
-## Install
-
-On the Pi, as the normal user (`kali`):
-
-```bash
-sudo apt install nodejs chromium xfwm4 xfce4 kodi lightdm curl x11-xserver-utils
-git clone https://github.com/Dcnigma/FlipperOne_UI.git ~/Flipperone_UI
-cd ~/Flipperone_UI
-sudo bash pi4/install.sh
-sudo reboot
-```
-
-`pi4/install.sh` installs the UI server as `flipper-ui.service` (port 8899,
-only reachable from the Pi itself) and a LightDM session that shows the boot
-menu. `sudo bash pi4/uninstall.sh` puts the normal desktop back.
-
-The boot splash theme is in [pi4/plymouth](pi4/plymouth/README.md).
-
-### Optional tools per app
-
-Apps that miss a tool say so on screen. What they use:
-
-- Network: `nmap`, `network-manager`, `iw`, `ethtool`, `iproute2`, `tshark` (dumpcap)
-- Files: `smbclient`, `cifs-utils`, `hfsprogs`, `exfatprogs`, `ntfs-3g`
-- 4G modem: `modemmanager`
-- GPS: `gpsd`
-- Spectrum: `spectools` (Wi-Spy)
-- Media and sound: `ffmpeg`, `mpg123`, `alsa-utils`
-- Hidden mouse pointer when idle: `unclutter-xfixes`
-- TV Media Box: `v4l-utils` (cec-ctl), `edid-decode`; YouTube TV:
-  `chromium`, `python3-websocket`, and Ghostery's Chromium build
-  (ghostery-automation-chromium, from its GitHub releases) unpacked in
-  `~/.local/share/flipper-youtube/ghostery`
-- Bluetooth: `bluez`, `python3-dbus`, `python3-gi`
-- Serial terminal: `python3-serial`; firmware updates use the official
-  esptool, which `install.sh` puts in `/opt/esptool`
-- Wall of Flippers: [K3YOMI/Wall-of-Flippers](https://github.com/K3YOMI/Wall-of-Flippers)
-  in `~/Documents/Wall-of-Flippers` with its own `.venv`. After Kali moves to
-  a new Python, build that again: `python3 -m venv --clear .venv &&
-  .venv/bin/pip install -r requirements.txt` in that folder
-- Router: `hostapd`, `dnsmasq-base`, `nftables`, `unbound`, `iperf3` and Pi-hole
-  v6, installed by `pi4/install-router.sh`
-
-## Layout
-
-| Folder | What |
-|---|---|
-| `fake-flipctl2/` | The UI: `server.js` (Node, no dependencies) and the canvas front end in `js/` |
-| `pi4/` | Raspberry Pi setup: boot session, service, installer, Plymouth theme |
-| `scripts/`, `tools/` | Input forwarding and helper scripts |
-| `temperature/`, `cpu/`, `gpu/`, `sound/`, ... | The original Flipper One test scripts ([TESTING.md](TESTING.md)) |
-
-## Development
-
-Open `http://127.0.0.1:8899` on the Pi, or run the server elsewhere with
-`node fake-flipctl2/server.js` (hardware features then show as missing). The
-page reloads by itself when the server restarts.
+Then in Kodi: Settings > Interface > Skin > Reload skin (or restart Kodi).
+Its settings (menu items) are in `addon_data/skin.flipper.one/`.
