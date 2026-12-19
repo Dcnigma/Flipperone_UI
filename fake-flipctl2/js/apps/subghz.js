@@ -471,10 +471,13 @@ var SubGhzScene = (function() {
         Analyzer: SubGhzAnalyzerScene,
         Read: SubGhzReadScene,
         menu: function(sm) {
-            var m = new SubMenuScene(sm, 'Sub-GHz', ['Read', 'Frequency analyzer', 'Waterfall 433 MHz', 'Alerts'], {
+            var m = new SubMenuScene(sm, 'Sub-GHz', ['Read', 'Remote', 'Frequency analyzer', 'Waterfall 433 MHz', 'Alerts', 'Signal test', 'Chat'], {
                 'Read':               function() { return new SubGhzReadScene(sm, 433.92); },
                 'Waterfall 433 MHz':  function() { return new SubGhzWaterfallScene(sm); },
                 'Alerts':             function() { return new SubGhzAlertsScene(sm); },
+                'Remote':             function() { return new SubGhzRemoteScene(sm); },
+                'Signal test':        function() { return new SubGhzSignalTestScene(sm); },
+                'Chat':               function() { return new SubGhzChatScene(sm); },
                 'Frequency analyzer': function() { return new SubGhzAnalyzerScene(sm); }
             });
             m.items.forEach(function(item) { item.icon = ICON; });

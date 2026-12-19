@@ -3731,6 +3731,7 @@ var subghzClients  = new Set();
 var subghzChild    = null;
 var subghzArgs     = null;
 var subghzStoppedAt = 0;
+var subghzSending   = false;
 
 function subghzSend(text) {
     subghzClients.forEach(function(res) { res.write(text); });
@@ -3807,7 +3808,10 @@ function startSubghz(args) {
         return;
     }
     stopSubghz();
-    var child = spawn('python3', ['-u', SUBGHZ_CTL].concat(args), { stdio: ['ignore', 'pipe', 'pipe'] });
+    // Chat reads what to send from stdin.
+    var child = spawn('python3', ['-u', SUBGHZ_CTL].concat(args),
+                      { stdio: [args[0] === 'chat' ? 'pipe' : 'ignore', 'pipe', 'pipe'] });
+    if (child.stdin) child.stdin.on('error', function() {});
     var rest = '';
     subghzChild = child;
     subghzArgs = args.join(' ');
@@ -3836,9 +3840,10 @@ var nrf24Child   = null;
 
 function startNrf24() {
     if (nrf24Child || !nrf24Clients.size) return;
-    if (wifiChannel.running()) {
+    var other = wifiChannel.running() ? 'Wi-Fi channel is measuring' : linkChild ? 'Wireless link is open' : null;
+    if (other) {
         nrf24Clients.forEach(function(res) {
-            res.write('data: {"type":"error","text":"Wi-Fi channel is measuring"}\n\n');
+            res.write('data: {"type":"error","text":"' + other + '"}\n\n');
         });
         return;
     }
@@ -3866,8 +3871,90 @@ function stopNrf24() {
 
 // Wi-Fi channel advice: measures with the nRF24, not while the scanner runs.
 var wifiChannel = require('./wifi_channel')({
-    ctl: NRF24_CTL, busy: function() { return !!nrf24Child; }
+    ctl: NRF24_CTL, busy: function() { return !!nrf24Child || !!linkChild; }
 });
+
+// ── Wireless link (nrf24_link.py): chat with a second nRF24 ──────
+// Runs while the Wireless link screen has its stream open; messages to
+// send go to the helper's stdin, what it reports goes to the screen.
+var NRF24_LINK  = path.join(__dirname, 'nrf24_link.py');
+var linkClients = new Set();
+var linkChild   = null;
+function linkSend(line) { linkClients.forEach(function(res) { res.write('data: ' + line + '\n\n'); }); }
+function startLink() {
+    if (linkChild || !linkClients.size) return;
+    if (nrf24Child || wifiChannel.running()) {
+        linkSend('{"type":"error","text":"The nRF24 is in use (2.4 GHz scanner or Wi-Fi channel)"}');
+        return;
+    }
+    var child = linkChild = spawn('python3', ['-u', NRF24_LINK], { stdio: ['pipe', 'pipe', 'pipe'] });
+    var rest = '';
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', function(chunk) {
+        var lines = (rest + chunk).split('\n');
+        rest = lines.pop();
+        lines.forEach(function(line) { if (line.trim()) linkSend(line.trim()); });
+    });
+    child.stderr.on('data', function(d) { console.log('[link] ' + String(d).trim().slice(0, 300)); });
+    child.stdin.on('error', function() {});
+    function ended() { if (linkChild === child) linkChild = null; }
+    child.on('exit', ended);
+    child.on('error', ended);
+}
+function stopLink() {
+    var child = linkChild;
+    linkChild = null;
+    if (child) { try { child.stdin.end(); } catch (e) {} child.kill('SIGTERM'); }
+}
+
+// ── Remote: send a saved .sub (subghz_ctl.py send) ──────────────
+// The saved files with what Remote needs: frequency, preset, length,
+// and whether this Flipper may send it (the EU 433 MHz band, AM only).
+function subghzFiles() {
+    var list = [];
+    try { list = fs.readdirSync(SUBGHZ_DIR).filter(function(f) { return /^[A-Za-z0-9_-]+\.sub$/.test(f); }); } catch (e) {}
+    return list.sort(function(a, b) { return a.toLowerCase() < b.toLowerCase() ? -1 : 1; }).map(function(f) {
+        var txt = '', mhz = null, preset = '', us = 0;
+        try { txt = fs.readFileSync(path.join(SUBGHZ_DIR, f), 'utf8'); } catch (e) {}
+        txt.split('\n').forEach(function(l) {
+            if (/^Frequency:/.test(l)) mhz = parseInt(l.split(':')[1], 10) / 1e6;
+            else if (/^Preset:/.test(l)) preset = l.split(':')[1].trim();
+            else if (/^RAW_Data:/.test(l)) l.split(':')[1].trim().split(/\s+/).forEach(function(v) { us += Math.abs(parseInt(v, 10)) || 0; });
+        });
+        var why = !mhz ? 'Not a RAW file'
+                : !(mhz >= 433.05 && mhz <= 434.79) ? 'Not allowed here'
+                : /FSK|MSK|FM/i.test(preset) ? 'FM: not yet'
+                : us > 5e6 ? 'Too long' : null;
+        return { file: f, mhz: mhz, ms: Math.round(us / 1000), ok: !why, why: why };
+    });
+}
+// Send one file; cb(result). Other Sub-GHz use stops first; Sensors and
+// Alerts pause (busy) and pick up again afterwards.
+function sendSubghz(file, cb) {
+    if (!/^[A-Za-z0-9_-]+\.sub$/.test(file || '') || !fs.existsSync(path.join(SUBGHZ_DIR, file))) {
+        return cb({ success: false, error: 'File not found' });
+    }
+    if (subghzSending) return cb({ success: false, error: 'Still sending' });
+    subghzSending = true;
+    stopSubghz();
+    sensors.pause(function() {
+        // Let a stopped Read/analyzer let go of the chip first.
+        setTimeout(function() {
+            require('child_process').execFile('python3', ['-B', SUBGHZ_CTL, 'send', path.join(SUBGHZ_DIR, file)], { timeout: 15000 },
+                function(err, out) {
+                    subghzSending = false;
+                    subghzStoppedAt = Date.now();
+                    var r;
+                    try { r = JSON.parse(String(out).trim().split('\n').pop()); } catch (e) {}
+                    if (r && r.type === 'sent') {
+                        console.log('[subghz] sent ' + file + ' on ' + r.mhz + ' MHz, ' + r.ms + ' ms, at most ' + r.late_us + ' us late');
+                        return cb({ success: true, ms: r.ms, mhz: r.mhz });
+                    }
+                    cb({ success: false, error: (r && r.text) || (err ? 'Send failed' : 'No answer') });
+                });
+        }, subghzStoppedAt && Date.now() - subghzStoppedAt < 1500 ? 1500 : 200);
+    });
+}
 
 // Sensors dashboard: shares the CC1101 with Sub-GHz, which goes first
 // (and a moment after it stopped, so its process has let go of the chip).
@@ -3877,7 +3964,7 @@ var alerts = require('./alerts')({
 });
 var sensors = require('./sensors')({
     file: '/var/lib/flipper-ui/sensors.json', ctl: SUBGHZ_CTL,
-    busy: function() { return !!subghzChild || Date.now() - subghzStoppedAt < 2500; },
+    busy: function() { return !!subghzChild || subghzSending || Date.now() - subghzStoppedAt < 2500; },
     alsoWanted: function() { return alerts.active(); },
     alsoMhz: function() { return alerts.listenMhz(); },     // a list
     onSignal: function(sig) { alerts.heard(sig); }
@@ -4066,8 +4153,8 @@ var spiModules = { at: 0, value: { cc1101: false, nrf24: false } };
 function spiRadios() {
     if (Date.now() - spiModules.at < 1500) return spiModules.value;
     var skip = [];
-    if (subghzChild || sensors.running()) skip.push('cc1101');
-    if (nrf24Child || wifiChannel.running()) skip.push('nrf24');
+    if (subghzChild || subghzSending || sensors.running()) skip.push('cc1101');
+    if (nrf24Child || linkChild || wifiChannel.running()) skip.push('nrf24');
     try {
         var outp = require('child_process').execFileSync('python3',
             [path.join(__dirname, 'spi_probe.py')].concat(skip.length ? ['--skip'].concat(skip) : []),
@@ -6327,6 +6414,29 @@ var server = http.createServer(function(req, res) {
         });
         return;
     }
+    // ── /api/nrf24/link ── GET stream (SSE) while the chat is open;
+    // POST /api/nrf24/link/send { text } → the helper sends it
+    if (req.url === '/api/nrf24/link' && req.method === 'GET') {
+        res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', 'Connection': 'keep-alive' });
+        res.write('\n');
+        linkClients.add(res);
+        req.on('close', function() {
+            linkClients.delete(res);
+            if (!linkClients.size) stopLink();
+        });
+        startLink();
+        return;
+    }
+    if (req.url === '/api/nrf24/link/send' && req.method === 'POST') {
+        readJsonBody(req, function(err, data) {
+            var text = String((data || {}).text || '').slice(0, 31);
+            var ok = !!linkChild && text.length > 0;
+            if (ok) linkChild.stdin.write(JSON.stringify({ send: text }) + '\n');
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify(ok ? { success: true } : { success: false, error: linkChild ? 'Nothing to send' : 'Link not open' }));
+        });
+        return;
+    }
     // ── /api/wifichannel ── GET → state; POST start / stop
     if (req.url === '/api/wifichannel' && req.method === 'GET') {
         res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -6337,6 +6447,33 @@ var server = http.createServer(function(req, res) {
         var wr = req.url.endsWith('start') ? wifiChannel.start() : (wifiChannel.stop(), { success: true });
         res.writeHead(wr.success ? 200 : 409, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify(wr));
+        return;
+    }
+    // ── /api/subghz/chat/send ── POST { text }: to the open chat
+    if (req.url === '/api/subghz/chat/send' && req.method === 'POST') {
+        readJsonBody(req, function(err, data) {
+            var text = String((data || {}).text || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 200);
+            var ok = !!subghzChild && /^chat /.test(subghzArgs || '') && !!subghzChild.stdin && text.length > 0;
+            if (ok) subghzChild.stdin.write(JSON.stringify({ send: text }) + '\n');
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify(ok ? { success: true } : { success: false, error: 'Chat not open' }));
+        });
+        return;
+    }
+    // ── /api/subghz/files ── GET → saved .sub files for Remote;
+    // /api/subghz/send ── POST { file } → { success, ms } once sent
+    if (req.url === '/api/subghz/files' && req.method === 'GET') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(subghzFiles()));
+        return;
+    }
+    if (req.url === '/api/subghz/send' && req.method === 'POST') {
+        readJsonBody(req, function(err, data) {
+            sendSubghz(String((data || {}).file || ''), function(r) {
+                res.writeHead(200, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify(r));
+            });
+        });
         return;
     }
     // ── /api/alerts ── GET → files and events; GET events?since=id;
@@ -6407,14 +6544,18 @@ var server = http.createServer(function(req, res) {
         });
         return;
     }
-    // ── /api/subghz/stream?mode=analyzer | ?mode=read&mhz=433.92 ──
+    // ── /api/subghz/stream?mode=analyzer | waterfall | read&mhz=433.92[,315] | beacon&mhz=433.92 ──
     if (req.url.split('?')[0] === '/api/subghz/stream' && req.method === 'GET') {
         var sq = new URL(req.url, 'http://x').searchParams;
         // One frequency, or up to 6 with commas to hop between.
         var smhz = String(sq.get('mhz') || '').split(',').map(parseFloat)
             .filter(function(m) { return m >= 300 && m <= 928; }).slice(0, 6);
-        var sargs = sq.get('mode') === 'read'
-            ? ['read', smhz.length ? smhz.join(',') : '433.92']
+        var smode = sq.get('mode');
+        // beacon: Signal test's test signal, only where sending is allowed.
+        var sargs = smode === 'read' ? ['read', smhz.length ? smhz.join(',') : '433.92']
+            : smode === 'beacon' ? ['beacon', String(smhz[0] >= 433.05 && smhz[0] <= 434.79 ? smhz[0] : 433.92)]
+            // chat: with Flipper Zeros running "subghz chat <Hz>".
+            : smode === 'chat' ? ['chat', String(smhz[0] >= 433.05 && smhz[0] <= 434.79 ? smhz[0] : 433.92), 'FlipperOne']
             : sq.get('mode') === 'waterfall' ? ['waterfall'] : ['analyzer'];
         res.writeHead(200, {
             'Content-Type': 'text/event-stream',

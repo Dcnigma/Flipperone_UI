@@ -51,7 +51,13 @@ OOK_650 = [
     (0x23, 0xE9), (0x24, 0x2A), (0x25, 0x00), (0x26, 0x1F),  # FSCAL3..0
     (0x2C, 0x81), (0x2D, 0x35), (0x2E, 0x09),               # TEST2..0
 ]
-SRES, SRX, SIDLE = 0x30, 0x34, 0x36
+SRES, SRX, SIDLE, STX = 0x30, 0x34, 0x36, 0x35
+
+# Sending: only in the EU's 433 MHz band for short range devices, where
+# 10 mW is allowed; this sends at about +5 dBm (3 mW). No 315 MHz.
+TX_BANDS = [(433.05, 434.79)]
+TX_PA = 0x84            # PATABLE value for about +5 dBm at 433 MHz
+TX_MAX_US = 5_000_000   # at most 5 s of signal per send
 
 
 def out(**kw):
@@ -85,6 +91,10 @@ class CC1101:
     def status(self, addr):
         with self.lock:
             return self.spi.xfer2([addr | 0xC0, 0])[1]
+
+    def burst(self, addr, vals):
+        with self.lock:
+            self.spi.xfer2([addr | 0x40] + list(vals))
 
     def setup_ook(self):
         self.strobe(SIDLE)
@@ -227,6 +237,284 @@ def sub_signature(path):
     if hi is not None:
         pulses.append((hi, 10000))
     out(type='signature', mhz=round(mhz, 3), preset=preset, **decode(pulses, mhz))
+
+
+# ── Send a saved .sub ────────────────────────────────────────────────
+def read_sub(path):
+    """(MHz, preset, [durations]) of a Flipper RAW .sub: positive = on."""
+    mhz, vals, preset = None, [], ''
+    with open(path) as f:
+        for line in f:
+            if line.startswith('Preset:'):
+                preset = line.split(':', 1)[1].strip()
+            elif line.startswith('Frequency:'):
+                mhz = int(line.split(':', 1)[1]) / 1e6
+            elif line.startswith('RAW_Data:'):
+                vals += [int(v) for v in line.split(':', 1)[1].split()]
+    return mhz, preset, vals
+
+
+def send(path):
+    """Transmit a RAW .sub once, like the Flipper Zero's Send: the CC1101
+    in asynchronous OOK transmit, GDO0 driven from here with the timings."""
+    mhz, preset, vals = read_sub(path)
+    if not mhz or len(vals) < 2:
+        out(type='error', text='Not a RAW .sub file'); return
+    if not any(lo <= mhz <= hi for lo, hi in TX_BANDS):
+        out(type='error', text='Not allowed to send on %.2f MHz here' % mhz); return
+    if re.search(r'FSK|MSK|FM', preset or '', re.I):
+        out(type='error', text='FM signals cannot be sent yet'); return
+    total = sum(abs(v) for v in vals)
+    if total > TX_MAX_US:
+        out(type='error', text='Too long to send (%.1f s)' % (total / 1e6)); return
+    tx = tx_open(mhz)
+    if not tx:
+        return
+    try:
+        late = tx_play(tx, vals)
+    finally:
+        tx_close(tx)
+    out(type='sent', mhz=round(mhz, 3), ms=round(total / 1000), late_us=late)
+
+
+def tx_open(mhz):
+    """The CC1101 ready to send OOK on mhz, GDO0 ours: (chip, req) or None."""
+    try:
+        import gpiod
+        from gpiod.line import Direction, Value
+    except Exception as e:
+        out(type='error', text='No gpiod: %s' % e); return None
+    chip = open_chip()
+    chip.write(0x02, 0x2F)              # IOCFG0: GDO0 is our input now
+    chip.burst(0x3E, [0x00, TX_PA])     # PATABLE: off, on (FREND0 PA index 1)
+    f = int(round(mhz * 1e6 / XTAL * 65536))
+    chip.strobe(SIDLE)
+    chip.write(0x0D, (f >> 16) & 0xFF)
+    chip.write(0x0E, (f >> 8) & 0xFF)
+    chip.write(0x0F, f & 0xFF)
+    req = gpiod.request_lines('/dev/gpiochip0', consumer='subghz-tx',
+                              config={GDO0: gpiod.LineSettings(direction=Direction.OUTPUT,
+                                                               output_value=Value.INACTIVE)})
+    try:
+        os.sched_setaffinity(0, {3})    # one core for exact timing
+    except Exception:
+        pass
+    return chip, req
+
+
+def tx_play(tx, vals):
+    """Send durations (us, positive = on). Real-time priority and no garbage
+    collection while it plays. Returns how late an edge was at most (us)."""
+    import gc
+    from gpiod.line import Value
+    chip, req = tx
+    try:
+        os.sched_setscheduler(0, os.SCHED_FIFO, os.sched_param(50))
+    except Exception:
+        pass
+    gc.disable()
+    late = 0
+    try:
+        chip.strobe(STX)
+        time.sleep(0.001)               # calibrate and settle
+        t = time.perf_counter_ns()
+        for v in vals:
+            req.set_value(GDO0, Value.ACTIVE if v > 0 else Value.INACTIVE)
+            t += abs(v) * 1000
+            while True:
+                now = time.perf_counter_ns()
+                if now >= t:
+                    break
+            late = max(late, (now - t) // 1000)
+        req.set_value(GDO0, Value.INACTIVE)
+    finally:
+        gc.enable()
+        try:
+            os.sched_setscheduler(0, os.SCHED_OTHER, os.sched_param(0))
+        except Exception:
+            pass
+        chip.strobe(SIDLE)
+    return late
+
+
+def tx_close(tx):
+    chip, req = tx
+    chip.strobe(SIDLE)
+    req.release()
+    chip.close()
+
+
+# ── Chat with a Flipper Zero (its "subghz chat <Hz>") ─────────────────
+# The Flipper Zero's SubGhzTxRxWorker: preset GFSK 9.99 kb (registers as
+# in its firmware, lib/subghz/devices/cc1101_configs.c), variable length
+# packets with CRC, at most 60 bytes each. On top of the chip's defaults
+# after a reset, like the Flipper loads it.
+CHAT_REGS = [
+    (0x02, 0x06),  # IOCFG0: asserts at sync word, deasserts at packet end
+    (0x03, 0x47),  # FIFOTHR
+    (0x08, 0x05),  # PKTCTRL0: CRC, variable length
+    (0x0B, 0x06),  # FSCTRL1
+    (0x04, 0x46), (0x05, 0x4C),  # SYNC1, SYNC0: "FL"
+    (0x09, 0x00), (0x06, 0x00),  # ADDR, PKTLEN
+    (0x10, 0xC8), (0x11, 0x93),  # MDMCFG4/3: 9.99 kbaud
+    (0x12, 0x12),  # MDMCFG2: GFSK, 16/16 sync bits
+    (0x15, 0x34),  # DEVIATN: 19 kHz
+    (0x18, 0x18),  # MCSM0: calibrate from IDLE
+    (0x19, 0x16),  # FOCCFG
+    (0x1B, 0x43), (0x1C, 0x40), (0x1D, 0x91),  # AGCCTRL2..0
+    (0x20, 0xFB),  # WORCTRL
+]
+CHAT_PA = 0x84          # +5 dBm (the Flipper sends +10)
+CHAT_MAX = 60           # bytes per packet, as the Flipper
+SFRX, SFTX = 0x3A, 0x3B
+ANSI = re.compile(r'\x1b\[[0-9;]*[A-Za-z]')
+
+
+def chat(mhz, name):
+    """Talk with Flipper Zeros running "subghz chat <Hz>". stdin: one JSON
+    object per line, {"send": text}. stdout: {"type":"rx","text":...} per
+    line received (colour codes removed), {"type":"tx","ok":...}."""
+    if not any(lo <= mhz <= hi for lo, hi in TX_BANDS):
+        out(type='error', text='Not allowed to send on %.2f MHz here' % mhz); return
+    import select, signal
+
+    def stop(*a):
+        raise KeyboardInterrupt         # so "left chat" still goes out
+    signal.signal(signal.SIGTERM, stop)
+    chip = open_chip()                  # reset: the chip's defaults
+    chip.strobe(SRES)
+    time.sleep(0.01)
+    for a, v in CHAT_REGS:
+        chip.write(a, v)
+    chip.burst(0x3E, [CHAT_PA])         # PATABLE[0]: FREND0 default uses index 0
+    f = int(round(mhz * 1e6 / XTAL * 65536))
+    chip.write(0x0D, (f >> 16) & 0xFF)
+    chip.write(0x0E, (f >> 8) & 0xFF)
+    chip.write(0x0F, f & 0xFF)
+
+    def rx_on():
+        chip.strobe(SIDLE)
+        chip.strobe(SFRX)
+        chip.strobe(SRX)
+
+    def rxbytes():
+        # Read twice until equal: the datasheet's advice for live counters.
+        while True:
+            a, b = chip.status(0x3B), chip.status(0x3B)
+            if a == b:
+                return a
+
+    def send_line(text):
+        data = text.encode('utf-8')
+        ok = True
+        for i in range(0, len(data), CHAT_MAX):
+            part = data[i:i + CHAT_MAX]
+            chip.strobe(SIDLE)
+            chip.strobe(SFTX)
+            chip.burst(0x3F, [len(part)] + list(part))   # length byte, then data
+            chip.strobe(STX)
+            t = time.monotonic() + 0.5
+            while time.monotonic() < t:
+                if chip.status(0x35) & 0x1F == 0x01:      # MARCSTATE IDLE: sent
+                    break
+                time.sleep(0.002)
+            else:
+                ok = False
+            time.sleep(0.02)
+        rx_on()
+        out(type='tx', ok=ok)
+
+    rx_on()
+    out(type='ready', version=chip.version, mhz=mhz)
+    who = '\x1b[0;33m%s\x1b[0m: ' % name
+    send_line('\x1b[0;34m%s joined chat.\x1b[0m\r\n' % name)
+    pending, buf = b'', b''
+    try:
+        while True:
+            r, _, _ = select.select([sys.stdin], [], [], 0.005)
+            if r:
+                chunk = os.read(sys.stdin.fileno(), 4096)
+                if not chunk:
+                    break
+                buf += chunk
+                while b'\n' in buf:
+                    line, buf = buf.split(b'\n', 1)
+                    try:
+                        m = json.loads(line)
+                    except Exception:
+                        continue
+                    if isinstance(m.get('send'), str) and m['send'].strip():
+                        send_line(who + m['send'].strip() + '\r\n')
+            n = rxbytes()
+            if n & 0x80:                                  # overflow
+                rx_on()
+                continue
+            if n:
+                # A whole packet: length, data, then 2 status bytes (RSSI, LQI|CRC_OK).
+                with chip.lock:
+                    size = chip.spi.xfer2([0xBF, 0])[1]   # one byte from the RX FIFO
+                if size < 1 or size > 61:
+                    rx_on()
+                    continue
+                t = time.monotonic() + 0.3
+                while rxbytes() & 0x7F < size + 2 and time.monotonic() < t:
+                    time.sleep(0.002)
+                with chip.lock:
+                    got = chip.spi.xfer2([0xFF] + [0] * (size + 2))[1:]
+                data, rssi_raw, lqi = bytes(got[:size]), got[size], got[size + 1]
+                rx_on()
+                if not lqi & 0x80:
+                    continue                              # CRC wrong
+                rssi = (rssi_raw - 256 if rssi_raw > 127 else rssi_raw) / 2.0 - 74
+                pending += data
+                while b'\n' in pending:
+                    line, pending = pending.split(b'\n', 1)
+                    text = ANSI.sub('', line.decode('utf-8', 'replace')).strip()
+                    if text:
+                        out(type='rx', text=text, rssi=round(rssi, 1))
+            else:
+                time.sleep(0.003)
+    finally:
+        try:
+            send_line('\x1b[0;31m%s left chat.\x1b[0m\r\n' % name)
+        except Exception:
+            pass
+        chip.close()
+
+
+# ── Test signal (Signal test > Send) ─────────────────────────────────
+BEACON_TE = 350                 # us, Princeton (PT2262) timing unit
+BEACON_PERIOD = 2.0             # s; 3 frames of 45 ms = 6.7 % of the time
+
+
+def princeton(key, bits=24):
+    """One Princeton frame: 1 = 3 on 1 off, 0 = 1 on 3 off, then sync."""
+    te, vals = BEACON_TE, []
+    for i in range(bits - 1, -1, -1):
+        vals += [3 * te, -te] if (key >> i) & 1 else [te, -3 * te]
+    return vals + [te, -31 * te]
+
+
+def beacon(mhz):
+    """Every 2 s three frames of key F1A0nn, nn counting up: read it with a
+    Flipper Zero (Princeton) to see strength and missed ones."""
+    if not any(lo <= mhz <= hi for lo, hi in TX_BANDS):
+        out(type='error', text='Not allowed to send on %.2f MHz here' % mhz); return
+    tx = tx_open(mhz)
+    if not tx:
+        return
+    out(type='ready', version=tx[0].version, mhz=mhz)
+    n = 0
+    try:
+        while True:
+            start = time.monotonic()
+            key = 0xF1A000 | (n & 0xFF)
+            late = tx_play(tx, princeton(key) * 3)
+            out(type='beacon', n=n, key='%06X' % key, late_us=late)
+            n += 1
+            time.sleep(max(0.0, BEACON_PERIOD - (time.monotonic() - start)))
+    finally:
+        tx_close(tx)
 
 
 # ── Read ─────────────────────────────────────────────────────────────
@@ -433,6 +721,8 @@ def read(mhzs):
         # Too short to be anything, or plain noise.
         if len(pulses) < 8:
             return
+        # Every burst, also one too weak to decode: Signal test's meter.
+        out(type='burst', mhz=mhz, rssi=round(peak, 1), ms=round((end - start) / 1e6), pulses=len(pulses))
         res = decode(pulses, mhz)
         # One line per burst in the server log (journalctl -u flipper-ui).
         sys.stderr.write('burst %.0f ms, %d edges, %d pulses, peak %.1f dBm: %s\n' % (
@@ -474,6 +764,12 @@ if __name__ == '__main__':
     try:
         if len(sys.argv) >= 2 and sys.argv[1] == 'analyzer':
             analyzer()
+        elif len(sys.argv) >= 3 and sys.argv[1] == 'chat':
+            chat(float(sys.argv[2]), sys.argv[3] if len(sys.argv) >= 4 else 'FlipperOne')
+        elif len(sys.argv) >= 3 and sys.argv[1] == 'beacon':
+            beacon(float(sys.argv[2]))
+        elif len(sys.argv) >= 3 and sys.argv[1] == 'send':
+            send(sys.argv[2])
         elif len(sys.argv) >= 3 and sys.argv[1] == 'signature':
             sub_signature(sys.argv[2])
         elif len(sys.argv) >= 2 and sys.argv[1] == 'waterfall':
@@ -482,7 +778,7 @@ if __name__ == '__main__':
             # One frequency, or several with commas to hop between.
             read([float(x) for x in sys.argv[2].split(',') if x])
         else:
-            out(type='error', text='usage: analyzer | waterfall | read <MHz>[,<MHz>...] | signature <file.sub>')
+            out(type='error', text='usage: analyzer | waterfall | read <MHz>[,<MHz>...] | signature <file.sub> | send <file.sub> | beacon <MHz> | chat <MHz> [name]')
             sys.exit(2)
     except (KeyboardInterrupt, BrokenPipeError):
         pass

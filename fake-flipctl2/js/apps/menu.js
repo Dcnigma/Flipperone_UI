@@ -317,6 +317,9 @@ var MenuScene = (function() {
             'Wi-Fi channel':   { factory:      ConnectDeviceScene.before('nrf24', function(sm) { return new WifiChannelScene(sm); }, true),
                                  icon:         WifiChannelScene.ICON,
                                  iconAnimated: null },
+            'Wireless link':   { factory:      ConnectDeviceScene.before('nrf24', function(sm) { return new Nrf24LinkScene(sm); }, true),
+                                 icon:         Nrf24LinkScene.ICON,
+                                 iconAnimated: null },
             '2.4 GHz scanner': { factory:      ConnectDeviceScene.before('nrf24', function(sm) { return new Nrf24Scene(sm); }, true),
                                  icon:         Nrf24Scene.ICON,
                                  iconAnimated: null },
@@ -378,7 +381,7 @@ var MenuScene = (function() {
                                      ? Icons.media : null,
                                  iconAnimated: null }
         };
-        var order = ['Internet radio', 'Spectrum (Wi-Spy)', 'Sub-GHz', 'Sensors', '2.4 GHz scanner', 'Wi-Fi channel', 'Wardriving', 'Satellites', 'Nmap', 'Network traffic', 'Network bridge', 'Wi-Fi monitor', 'Bluetooth', 'Flipper remote', 'Wall of Flippers', 'Camera', 'Voice recorder', 'Walkie Talkie', 'TV Media Box', 'Serial terminal', 'Marauder'];
+        var order = ['Internet radio', 'Spectrum (Wi-Spy)', 'Sub-GHz', 'Sensors', '2.4 GHz scanner', 'Wi-Fi channel', 'Wireless link', 'Wardriving', 'Satellites', 'Nmap', 'Network traffic', 'Network bridge', 'Wi-Fi monitor', 'Bluetooth', 'Flipper remote', 'Wall of Flippers', 'Camera', 'Voice recorder', 'Walkie Talkie', 'TV Media Box', 'Serial terminal', 'Marauder'];
         // With the TV Media Box target active, that app lives in the
         // main menu's first slot — drop it from Apps to avoid showing
         // it twice.
@@ -389,7 +392,7 @@ var MenuScene = (function() {
         // Grouped, so the list stays short. Every app is in one group.
         var GROUPS = [
             ['Network',  ['Nmap', 'Network traffic', 'Network bridge']],
-            ['Wireless', ['Sub-GHz', 'Sensors', '2.4 GHz scanner', 'Wi-Fi channel', 'Wi-Fi monitor', 'Bluetooth', 'Marauder', 'Spectrum (Wi-Spy)', 'Wall of Flippers', 'Flipper remote']],
+            ['Wireless', ['Sub-GHz', 'Sensors', '2.4 GHz scanner', 'Wi-Fi channel', 'Wireless link', 'Wi-Fi monitor', 'Bluetooth', 'Marauder', 'Spectrum (Wi-Spy)', 'Wall of Flippers', 'Flipper remote']],
             ['GPS',      ['Wardriving', 'Satellites']],
             ['Media',    ['Internet radio', 'Camera', 'Voice recorder', 'Walkie Talkie', 'TV Media Box']],
             ['Tools',    ['Serial terminal']]

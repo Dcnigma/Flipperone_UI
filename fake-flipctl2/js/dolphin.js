@@ -36,8 +36,12 @@ var Dolphin = (function() {
         'Frequency analyzer': [{ title: 'Sub-GHz', text: 'Press a remote close by. Read listens on the frequency I found.' }],
         'Sub-GHz read': [{ title: 'Sub-GHz', text: 'I only listen. Save keeps a signal as a .sub file for your Flipper Zero.' }],
         'Sub-GHz waterfall': [{ title: '433 MHz', text: 'Press a remote and watch it appear. Read listens where the cursor is.' }],
+        'Sub-GHz chat': [{ title: 'Chat', text: 'On your Flipper Zero type: subghz chat 433920000. I join as FlipperOne.' }],
+        'Signal test': [{ title: 'Signal test', text: 'Send on repeat from another device and walk around. Send makes me the one sending.' }],
+        'Sub-GHz remote': [{ title: 'Remote', text: 'Only for your own devices. I send on 433 MHz, never on 315: that is not allowed here.' }],
         'Sub-GHz alerts': [{ title: 'Alerts', text: 'Tick a saved signal. When I hear it again, I come and tell you.' }],
         'Sensors': [{ title: 'Sensors', text: 'Weather stations nearby show up by themselves. Always keeps listening.' }],
+        'Wireless link': [{ title: 'Wireless link', text: 'Flash the ESP32 sketch first. Range pings every second: walk and watch the %.' }],
         'Wi-Fi channel': [{ title: 'Wi-Fi channel', text: 'I listen for a minute. Only 1, 6 and 11 do not overlap, so I pick from those.' }],
         '2.4 GHz scanner': [{ title: '2.4 GHz', text: 'B marks Bluetooth. A busy Wi-Fi channel lights up while it streams.' }]
     };
