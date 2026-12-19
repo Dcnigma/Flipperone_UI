@@ -1,0 +1,22 @@
+# Kali's own Kodi settings (shared guisettings.xml, see kodi-pin-settings.py).
+videoscreen.monitor = HDMI-2
+# Full screen on the TV, not in a window.
+videoscreen.screen = 0
+videoscreen.screenmode = DESKTOP
+videoscreen.resolution = 17
+videoscreen.limitguisize = 0
+window.width = 1014
+window.height = 564
+audiooutput.audiodevice = PIPEWIRE:Default|Default Output Device (PIPEWIRE)
+audiooutput.passthroughdevice = Default
+videoplayer.useprimedecoder = false
+videoplayer.useprimerenderer = 1
+# The TV Media Box app remotes Kodi over the web server (JSON-RPC) and turns
+# Kodi's controller input off once Kodi runs.
+services.webserver = true
+services.webserverauthentication = false
+input.enablejoystick = true
+powermanagement.shutdownstate = 0
+pvrpowermanagement.setwakeupcmd =
+debug.screenshotpath =
+services.deviceuuid = b4d37402-2a33-4964-8bc3-f229b422791b

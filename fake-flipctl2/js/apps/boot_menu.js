@@ -33,7 +33,17 @@ var BootMenuScene = (function() {
 
     var COUNTDOWN_MS = 10000;
 
-    var PROFILE_ICON = { kali: 'desktop', kodi: 'media', flipper: 'minimal' };
+    var PROFILE_ICON = { kali: 'desktop', kodi: 'media', flipper: 'minimal', rpios: 'desktop', libreelec: 'media', openwrt: 'network' };
+
+    function makeLine(p) {
+        var line = new MenuLine({
+            text: p.name, width: CONTAINER_W,
+            icon: p.id === 'router' && typeof RouterScene !== 'undefined' ? RouterScene.ICON : Icons[PROFILE_ICON[p.id]] || null
+        });
+        line._id = p.id;
+        line._inactive = false;
+        return line;
+    }
 
     function BootMenuScene(sceneManager, options) {
         this.sceneManager    = sceneManager || null;
@@ -45,19 +55,10 @@ var BootMenuScene = (function() {
 
         var profiles = [
             { id: 'kali',    name: 'Kali desktop' },
-            { id: 'kodi',    name: 'Kodi' },
             { id: 'flipper', name: 'Flipper One UI' },
             { id: 'router',  name: 'Router' }
         ];
-        this.items = profiles.map(function(p) {
-            var line = new MenuLine({
-                text: p.name, width: CONTAINER_W,
-                icon: p.id === 'router' && typeof RouterScene !== 'undefined' ? RouterScene.ICON : Icons[PROFILE_ICON[p.id]] || null
-            });
-            line._id = p.id;
-            line._inactive = false;
-            return line;
-        });
+        this.items = profiles.map(makeLine);
         this.selectedIndex = 0;
         this.items[this.selectedIndex].state = MenuLine.STATE_SELECTED;
         this.scrollOffset = 0;
@@ -125,10 +126,17 @@ var BootMenuScene = (function() {
     // the default profile.
     BootMenuScene.prototype._applyProfiles = function(d, select) {
         var self = this;
+        // Systems on their own partitions (multiboot card) are only known
+        // to the server: add a row for each profile not listed yet.
+        d.profiles.forEach(function(p) {
+            var known = self.items.some(function(line) { return line._id === p.id; });
+            if (!known && p.available) self.items.push(makeLine(p));
+        });
         this.items.forEach(function(line, i) {
             var p = d.profiles.filter(function(q) { return q.id === line._id; })[0];
             line._inactive  = !p || !p.available;
             line._isDefault = line._id === d.default;
+            line._hdmi      = !!(p && p.hdmi);
             line.status = line._inactive ? 'N/A' : (line._isDefault ? 'Default' : null);
             if (select && line._isDefault && !line._inactive) self._select(i);
         });
@@ -180,6 +188,16 @@ var BootMenuScene = (function() {
                 this.sceneManager.push(new RouterScene(this.sceneManager));
                 if (typeof Passport !== 'undefined') Passport.deed('Router', this.sceneManager);
             }
+            return;
+        }
+        if (this.items[this.selectedIndex]._hdmi && this.sceneManager && typeof HdmiWaitScene !== 'undefined') {
+            // Shows only on HDMI (the TV Media Box): wait for a TV first.
+            var name = this.items[this.selectedIndex].text;
+            this.sceneManager.push(new HdmiWaitScene(this.sceneManager, name, function(wait) {
+                request('POST', '/api/session/boot', { id: id }, function(d) {
+                    if (!d || !d.success) wait.fail(d && d.error);
+                });
+            }));
             return;
         }
         this._startSpinner();

@@ -1,36 +1,47 @@
 # Flipper One × Raspberry Pi Plymouth theme
-# Background artwork scales to the active display resolution.
+# The picture is made for the smallest screen, the device's own 1024x600
+# one, and placed where Plymouth puts that screen. With an HDMI monitor
+# plugged in, Plymouth lays the screens over each other with the small one
+# in the middle of the monitor: the monitor then shows the same picture,
+# centred on black. (A picture per screen showed both on the monitor; one
+# at 0,0 showed only a corner on the device's screen.)
 
 Window.SetBackgroundTopColor(0.0, 0.0, 0.0);
 Window.SetBackgroundBottomColor(0.0, 0.0, 0.0);
 
-screen_width = Window.GetWidth();
-screen_height = Window.GetHeight();
+small = 0;
+for (i = 1; i < 4; i++)
+{
+    if (Window.GetWidth(i) && Window.GetWidth(i) < Window.GetWidth(small))
+        small = i;
+}
+screen_x = Window.GetX(small);
+screen_y = Window.GetY(small);
+screen_width = Window.GetWidth(small);
+screen_height = Window.GetHeight(small);
 
 background_image = Image("background.png");
-background_sprite = Sprite(background_image);
-background_sprite.SetImage(background_image.Scale(screen_width, screen_height));
-background_sprite.SetPosition(0, 0, -100);
+background_sprite = Sprite(background_image.Scale(screen_width, screen_height));
+background_sprite.SetPosition(screen_x, screen_y, -100);
 
 # Match the progress bar's inner rectangle in the artwork.
-bar_x = screen_width * 0.0658;
-bar_y = screen_height * 0.8863;
+bar_x = screen_x + screen_width * 0.0658;
+bar_y = screen_y + screen_height * 0.8863;
 bar_width = screen_width * 0.8636;
 bar_height = screen_height * 0.0117;
 
 progress_image = Image("progress-fill.png");
-progress_sprite = Sprite();
-progress_sprite.SetImage(progress_image.Scale(1, bar_height));
+progress_sprite = Sprite(progress_image.Scale(1, bar_height));
 progress_sprite.SetPosition(bar_x, bar_y, 10);
 
-fun boot_progress_callback(duration, progress)
+fun boot_progress_callback(duration, value)
 {
-    if (progress < 0.0)
-        progress = 0.0;
-    if (progress > 1.0)
-        progress = 1.0;
+    if (value < 0.0)
+        value = 0.0;
+    if (value > 1.0)
+        value = 1.0;
 
-    current_width = bar_width * progress;
+    current_width = bar_width * value;
     if (current_width < 1)
         current_width = 1;
 

@@ -8,7 +8,7 @@ LOAD_TIMEOUT=40    # seconds for the menu to appear before the browser is restar
 DATA_DIR="$HOME/.cache/flipper-ui-chromium"
 mode=auto          # 'auto' = countdown (first start only), 'menu' = no countdown
 failures=0
-ui_pid=; wm_pid=
+ui_pid=; wm_pid=; cursor_pid=
 
 log() { logger -t flipper-session "$*"; }
 
@@ -20,7 +20,8 @@ stop_ui() {
         wait "$ui_pid" 2>/dev/null
     fi
     [ -n "$wm_pid" ] && kill "$wm_pid" 2>/dev/null && wait "$wm_pid" 2>/dev/null
-    ui_pid=; wm_pid=
+    [ -n "$cursor_pid" ] && kill "$cursor_pid" 2>/dev/null && wait "$cursor_pid" 2>/dev/null
+    ui_pid=; wm_pid=; cursor_pid=
 }
 trap 'stop_ui; exit 0' TERM HUP INT
 
@@ -45,6 +46,11 @@ start_ui() {
     show_panel
     xset s off -dpms 2>/dev/null
     xfwm4 --compositor=off >/dev/null 2>&1 & wm_pid=$!
+    # Mouse pointer hidden until the mouse moves, and again after 2 s still
+    # (also over Kodi and YouTube on the TV); a touch doesn't show it.
+    if command -v unclutter >/dev/null; then
+        unclutter --timeout 2 --hide-on-touch --start-hidden & cursor_pid=$!
+    fi
     chromium --kiosk --no-first-run --noerrdialogs --disable-infobars \
         --disable-pinch --overscroll-history-navigation=0 \
         --disable-session-crashed-bubble --password-store=basic \

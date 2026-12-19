@@ -3,7 +3,7 @@
 A DIY take on the **Flipper One** interface, running on a Raspberry Pi 4 with
 Kali Linux and a 7" touchscreen. It boots into a pixel-art, amber-on-black UI
 (256 x 144, drawn 4x on a 1024 x 600 panel) with a boot menu that starts the
-Flipper One UI, the Kali desktop or Kodi.
+Flipper One UI or the Kali desktop.
 
 > Unofficial fan project, not made by or affiliated with Flipper Devices.
 > It builds on their open [flipperone-testing](https://github.com/flipperdevices/flipperone-testing)
@@ -16,7 +16,7 @@ Flipper One UI, the Kali desktop or Kodi.
 | ![Home screen](docs/screenshots/home.png) | ![The dolphin reports](docs/screenshots/dolphin.png) |
 | Home screen: the dolphin in a glass jar | Tap the jar: the dolphin says how the Pi is doing |
 | ![Main menu](docs/screenshots/menu.png) | ![Boot menu](docs/screenshots/boot_menu.png) |
-| Main menu | Boot menu: Kali desktop, Kodi, Flipper One UI or Router |
+| Main menu | Boot menu: Kali desktop, Flipper One UI, Router and the other systems |
 | ![Apps](docs/screenshots/apps.png) | ![Wireless apps](docs/screenshots/wireless.png) |
 | Apps, by group | Wireless: Wi-Fi monitor, Bluetooth, Marauder, Spectrum, Wall of Flippers |
 | ![Nmap](docs/screenshots/nmap.png) | ![Internet radio](docs/screenshots/radio.png) |
@@ -38,9 +38,15 @@ Screenshots are the 256 x 144 screen at 4x, taken in headless Chromium.
 
 ## What it does
 
-**Boot menu** - starts the Flipper One UI, the Kali desktop (Xfce), Kodi or
-the Router, with a default that starts after a countdown. Leaving Kali or Kodi
-brings the menu back.
+**Boot menu** - starts the Flipper One UI, the Kali desktop (Xfce) or the
+Router, with a default that starts after a countdown. Leaving Kali brings the
+menu back. On a card set up as in [pi4/multiboot.md](pi4/multiboot.md) it also
+starts Raspberry Pi OS, the TV Media Box (LibreELEC, HDMI only) and OpenWrt,
+each from its own partitions; they start once, and the next start is the
+Flipper UI again. Kodi in Kali runs from Apps > TV Media Box: Kodi on the TV,
+this screen its remote. Its Flipper One skin ([kodi-skin/](kodi-skin/)) also
+opens YouTube TV on the TV, with Ghostery blocking ads; the same remote
+drives it, and Close YT returns to Kodi.
 
 **Router** (boot profile, like Flipper One's Router target) - shares this
 device's internet (Ethernet, Wi-Fi or a 4G modem) with its own network
@@ -154,7 +160,11 @@ Apps that miss a tool say so on screen. What they use:
 - GPS: `gpsd`
 - Spectrum: `spectools` (Wi-Spy)
 - Media and sound: `ffmpeg`, `mpg123`, `alsa-utils`
-- TV Media Box: `v4l-utils` (cec-ctl), `edid-decode`
+- Hidden mouse pointer when idle: `unclutter-xfixes`
+- TV Media Box: `v4l-utils` (cec-ctl), `edid-decode`; YouTube TV:
+  `chromium`, `python3-websocket`, and Ghostery's Chromium build
+  (ghostery-automation-chromium, from its GitHub releases) unpacked in
+  `~/.local/share/flipper-youtube/ghostery`
 - Bluetooth: `bluez`, `python3-dbus`, `python3-gi`
 - Serial terminal: `python3-serial`; firmware updates use the official
   esptool, which `install.sh` puts in `/opt/esptool`

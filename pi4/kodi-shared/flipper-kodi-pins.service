@@ -1,0 +1,14 @@
+# LibreELEC: put LibreELEC's own values back in the shared Kodi settings
+# before Kodi starts (flipper-kodi-pins.sh, kodi-pin-settings.py). In
+# /storage/.config/system.d/, wanted by kodi.service. LibreELEC mounts the
+# Media partition itself (/var/media/MEDIA); the script waits for it.
+[Unit]
+Description=Kodi settings for LibreELEC
+Before=kodi.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /storage/.config/flipper-kodi-pins.sh
+
+[Install]
+WantedBy=kodi.service

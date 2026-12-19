@@ -234,6 +234,20 @@ var TVMediaBoxScene = (function() {
         this._wakeBtn = new UI.RightButton('Wake', 48, 'run',
             function() { self._handleWake(); }, 256);
 
+        // Start button (B / run, right edge) — shown while a TV is
+        // connected and Kodi isn't running: starts Kodi on HDMI. Opening
+        // the app does this once by itself (_maybeAutoStart).
+        this._startBtn = new UI.RightButton('Start', 48, 'run',
+            function() { self._handleStart(); }, 256);
+        // Close YouTube (B / run, right edge) — while YouTube TV is open
+        // over Kodi; back to Kodi.
+        this._ytRunning = false;
+        this._ytCloseBtn = new UI.RightButton('Close YT', 48, 'run',
+            function() { self._closeYoutube(); }, 256);
+        this._statusLoaded = false;   // first /api/tvmb/status answer in
+        this._autoStarted  = false;   // auto start done (once per visit)
+        this._startedAt    = 0;       // last Start, so the button hides meanwhile
+
         // Body frame — decorative card that tucks underneath the title
         // bar. y=16 puts the top 13 px (with the rounded corners) behind
         // the title bar at y=13..29, so only the bottom edge + side
@@ -325,6 +339,18 @@ var TVMediaBoxScene = (function() {
         } catch (e) { console.warn('[kodi] threw', e && e.message); }
     }
 
+    // YouTube TV (opened from the Kodi skin, over Kodi): the remote's keys
+    // go to it while it's open; the server presses them in the page.
+    function ytKey(name) {
+        try {
+            var xhr = new XMLHttpRequest();
+            xhr.open('POST', '/api/youtube/key');
+            xhr.setRequestHeader('Content-Type', 'application/json');
+            xhr.timeout = 4000;
+            xhr.send(JSON.stringify({ key: name }));
+        } catch (e) {}
+    }
+
     // Map d-pad directions to Kodi's Input.* methods. 'ok' / 'select'
     // / 'center' all become Input.Select; the rest are obvious.
     var KODI_DPAD = {
@@ -391,6 +417,24 @@ var TVMediaBoxScene = (function() {
         xhr.setRequestHeader('Content-Type', 'application/json');
         xhr.timeout = 5000;
         xhr.send(JSON.stringify({ preset: preset }));
+        this._startedAt = Date.now();
+        if (window.requestRender) window.requestRender();
+    };
+
+    // Opening the app starts Kodi on the TV once, when a TV is connected
+    // and Kodi isn't running yet (it keeps running after leaving the app).
+    TVMediaBoxScene.prototype._maybeAutoStart = function() {
+        if (this._autoStarted || !this._statusLoaded || !this._hdmiLoaded) return;
+        if (!this._hdmiConnected || this._kodiRunning) return;
+        this._autoStarted = true;
+        this._handleStart();
+    };
+
+    // Start is offered while a TV is connected and Kodi isn't running
+    // (and not in the 10 s after a Start, while Kodi comes up).
+    TVMediaBoxScene.prototype._canStart = function() {
+        return this._hdmiConnected && !this._kodiRunning
+            && Date.now() - this._startedAt > 10000;
     };
 
     // Bottom-bar button press: 30ms flash, then fire onPress.
@@ -464,7 +508,13 @@ var TVMediaBoxScene = (function() {
                 // Input.* JSON-RPC call. `action` matches KODI_DPAD keys
                 // ('up'/'down'/'left'/'right'/'ok') — anything else (e.g.
                 // a hypothetical 'long-press') quietly no-ops.
-                if (KODI_DPAD[action]) kodiRpc(KODI_DPAD[action]);
+                if (this._ytRunning) ytKey(action);
+                else if (KODI_DPAD[action]) kodiRpc(KODI_DPAD[action]);
+                // OK in Kodi may have opened YouTube: look again soon.
+                if (action === 'ok' && !this._ytRunning) {
+                    var selfY = this;
+                    setTimeout(function() { selfY._refreshPresetStatus(); }, 1500);
+                }
                 this._pressedDir = action;
         if (this._pressTimer) clearTimeout(this._pressTimer);
         this._pressTimer = setTimeout(function() {
@@ -480,7 +530,8 @@ var TVMediaBoxScene = (function() {
     TVMediaBoxScene.prototype._flashBack = function(onDone) {
         var self = this;
         // Bridge to Kodi: back-button press → Input.Back.
-                kodiRpc('Input.Back');
+                if (this._ytRunning) ytKey('back');
+                else kodiRpc('Input.Back');
                 this._backPressed = true;
         if (this._backTimer) clearTimeout(this._backTimer);
         this._backTimer = setTimeout(function() {
@@ -677,6 +728,35 @@ var TVMediaBoxScene = (function() {
             .then(function(r) { return r.json(); })
             .then(function(data) {
                 var running = !!(data && data.kodiRunning);
+                self._statusLoaded = true;
+                // Kodi closed by itself (its own Exit / Power menu): close the
+                // app too, it has nothing left to remote.
+                // Twice in a row (6 s): one missed answer on a busy Pi is no exit.
+                self._kodiGoneCount = running ? 0 : (self._kodiGoneCount || 0) + 1;
+                if (self._kodiRunning && !running && self._kodiGoneCount < 2) return;
+                if (self._kodiRunning && !running && !self._leaving) {
+                    self._kodiClosed = true;
+                    self._kodiRunning = false;
+                    // Tidy up after it: the server turns HDMI off again.
+                    var x = new XMLHttpRequest();
+                    x.open('POST', '/api/tvmb/stop', true);
+                    x.timeout = 5000;
+                    x.send();
+                    var sm = self.sceneManager;
+                    if (sm && sm.current() === self) sm.pop();
+                    else if (sm && sm._stack) {
+                        var at = sm._stack.indexOf(self);
+                        if (at > 0) sm._stack.splice(at, 1);   // covered: drop it from under
+                    }
+                    if (window.requestRender) window.requestRender();
+                    return;
+                }
+                var yt = !!(data && data.youtubeRunning);
+                if (yt !== self._ytRunning) {
+                    self._ytRunning = yt;
+                    if (window.requestRender) window.requestRender();
+                }
+                self._maybeAutoStart();
                 if (running !== self._kodiRunning) {
                     self._kodiRunning = running;
                     if (window.requestRender) window.requestRender();
@@ -687,8 +767,11 @@ var TVMediaBoxScene = (function() {
 
     // Poll preset status every 3s so the Running label + Start/Stop
     // buttons track reality (including Kodi exiting on its own).
+    // It also tells the server the app is open: Kodi started here stops
+    // when these questions stop (server's tvmb watchdog).
     TVMediaBoxScene.prototype._startPresetStatusPoll = function() {
         var self = this;
+        if (this._presetStatusTimer) clearInterval(this._presetStatusTimer);
         this._refreshPresetStatus();
         this._presetStatusTimer = setInterval(function() {
             self._refreshPresetStatus();
@@ -739,6 +822,7 @@ var TVMediaBoxScene = (function() {
                     self._hdmiLoaded = true;
                     self._hdmiConnected = connected;
                     self._hdmiResolution = resolution;
+                    self._maybeAutoStart();
                     // CEC is checked on the connect transition, not polled.
                     // Start the dot animation here too so the "checking"
                     // line animates even before deps resolve and probing
@@ -1144,7 +1228,10 @@ var TVMediaBoxScene = (function() {
             clearInterval(this._hdmiTimer);
             this._hdmiTimer = null;
         }
-        if (this._presetStatusTimer) {
+        // Covered by another screen: keep asking, so the server keeps Kodi.
+        var sm = this.sceneManager;
+        var covered = sm && sm._stack && sm._stack.indexOf(this) >= 0;
+        if (this._presetStatusTimer && !covered) {
             clearInterval(this._presetStatusTimer);
             this._presetStatusTimer = null;
         }
@@ -1165,6 +1252,17 @@ var TVMediaBoxScene = (function() {
         }
         // Stop the remote forwarder if the popup was open when we left.
         this._stopForward();
+        // Left the app (popped, not just covered by another scene): Kodi
+        // runs only while the app is open, so stop it too.
+        var sm = this.sceneManager;
+        if (sm && sm._stack && sm._stack.indexOf(this) < 0 && !this._kodiClosed
+            && (this._kodiRunning || this._startedAt)) {
+            this._leaving = true;
+            var x = new XMLHttpRequest();
+            x.open('POST', '/api/tvmb/stop', true);
+            x.timeout = 5000;
+            x.send();
+        }
         // Stop the UInput typer if the keyboard view was open.
         this._stopType();
         // Tear down the embedded Screen Keyboard if it was open (it
@@ -1236,7 +1334,23 @@ var TVMediaBoxScene = (function() {
         }
     };
 
+    TVMediaBoxScene.prototype._closeYoutube = function() {
+        this._ytRunning = false;
+        try {
+            var x = new XMLHttpRequest();
+            x.open('POST', '/api/youtube/stop', true);
+            x.timeout = 5000;
+            x.send();
+        } catch (e) {}
+        if (window.requestRender) window.requestRender();
+    };
+
     TVMediaBoxScene.prototype.handleInput = function(action) {
+        // Close YT (B) wins in every view while YouTube TV is open.
+        if (action === 'run' && this._ytRunning) {
+            this._pressBtn(this._ytCloseBtn);
+            return;
+        }
         // TV remote sub-view: back/esc closes it (shrink to the button,
         // then return to the main view); the whole app isn't popped.
         if (this._view === 'tvRemote') {
@@ -1371,6 +1485,10 @@ var TVMediaBoxScene = (function() {
             this._pressBtn(this._wakeBtn);
             return;
         }
+        if (action === 'run' && this._canStart()) {
+            this._pressBtn(this._startBtn);
+            return;
+        }
         if (action === 'back' || action === 'esc') return 'pop';
     };
 
@@ -1380,6 +1498,8 @@ var TVMediaBoxScene = (function() {
         var self = this, i;
         function act(a) { var r = self.handleInput(a); return r === 'pop' ? 'pop' : true; }
         function inBox(bx, by, bw, bh) { return x >= bx && x < bx + bw && y >= by && y < by + bh; }
+        // Close YT (bottom right) works from every view, the remote's too.
+        if (this._ytRunning && y >= 144 - 15 && x >= this._ytCloseBtn.x) return act('run');
         // D-pad sprite at (dx, dy): centre is OK, otherwise the dominant direction.
         function dpad(dx, dy) {
             var dp = Icons.d_pad_tv_remote, cx = x - dx - dp.w / 2, cy = y - dy - dp.h / 2;
@@ -1653,8 +1773,12 @@ var TVMediaBoxScene = (function() {
             this._tvRemoteBtn.render(canvas);
         }
         // Wake button (B, right edge) — only while the TV is asleep.
-        if (this._isTvAsleep()) {
+        if (this._ytRunning) {
+            this._ytCloseBtn.render(canvas);
+        } else if (this._isTvAsleep()) {
             this._wakeBtn.render(canvas);
+        } else if (this._canStart()) {
+            this._startBtn.render(canvas);
         }
 
         // Dropdown overlay — painted before the dependency / source

@@ -1,0 +1,21 @@
+# LibreELEC's own Kodi settings (shared guisettings.xml, see kodi-pin-settings.py).
+videoscreen.monitor = Default
+# Full screen on the TV, not in a window.
+videoscreen.screen = 0
+videoscreen.screenmode = DESKTOP
+videoscreen.resolution = 17
+videoscreen.limitguisize = 3
+window.width = 720
+window.height = 480
+audiooutput.audiodevice = ALSA:sysdefault:CARD=vc4hdmi1|vc4-hdmi-1
+audiooutput.passthroughdevice = ALSA:hdmi:CARD=vc4hdmi1,DEV=0|vc4-hdmi-1
+videoplayer.useprimedecoder = true
+videoplayer.useprimerenderer = 0
+videoplayer.primeallowhwdeinterlace = true
+services.webserver = false
+services.webserverauthentication = true
+input.enablejoystick = true
+powermanagement.shutdownstate = 1
+pvrpowermanagement.setwakeupcmd = /usr/bin/setwakeup.sh
+debug.screenshotpath = /storage/screenshots/
+services.deviceuuid = 450f0ab6-69b6-4a79-9930-2ae4842ff89f

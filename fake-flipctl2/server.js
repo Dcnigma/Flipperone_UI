@@ -1055,7 +1055,10 @@ function getHdmiMode(connName, res) {
 // the asterisked refresh-rate mode below it.
 function activeXrandrModes() {
     var map = {};
-    var dump = xUserCmd('xrandr --query');
+    // --current: what X already knows, no new probe of every output (a
+    // --query re-reads EDIDs and stalls X: video stuttered with the TV
+    // Media Box app asking every 2 s). Connection state comes from sysfs.
+    var dump = xUserCmd('xrandr --current');
     if (!dump) return map;
     var lines = dump.split('\n');
     var current = null;
@@ -1344,6 +1347,40 @@ function detectXOutputs() {
         };
     }
 
+// Keep every touchscreen on DSI-1: with HDMI extended X stretches it over
+// both screens, so taps landed on the TV side (Kodi) and took the focus.
+function pinTouchToDsi() {
+    var names = xUserCmd('xinput list --name-only').split('\n').filter(function(n) {
+        return /touch\s*screen/i.test(n);
+    });
+    names.filter(function(n, i) { return names.indexOf(n) === i; }).forEach(function(n) {
+        // 'pointer:': the same name is also listed as a keyboard device.
+        xUserCmd('xinput map-to-output ' + JSON.stringify('pointer:' + n.trim()) + ' DSI-1');
+    });
+}
+
+// Kodi beside this UI: its controller input off over JSON-RPC (the
+// controller drives this UI, which remotes Kodi). Retries every 2 s.
+function kodiJoystickOff(tries) {
+    var body = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'Settings.SetSettingValue',
+                                params: { setting: 'input.enablejoystick', value: false } });
+    var headers = { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) };
+    if (KODI_USER || KODI_PASS) headers.Authorization = 'Basic ' + Buffer.from(KODI_USER + ':' + KODI_PASS).toString('base64');
+    var again = function() { if (tries > 1) setTimeout(function() { kodiJoystickOff(tries - 1); }, 2000); };
+    var r = http.request({ hostname: KODI_HOST, port: KODI_PORT, path: '/jsonrpc', method: 'POST', headers: headers, timeout: 1500 },
+        function(res) {
+            var out = '';
+            res.on('data', function(c) { out += c; });
+            res.on('end', function() {
+                if (/"result"\s*:\s*true/.test(out)) console.log('[tvmb] Kodi controller input off');
+                else again();
+            });
+        });
+    r.on('error', again);
+    r.on('timeout', function() { r.destroy(); });
+    r.end(body);
+}
+
 // Drop HDMI back off, leaving only DSI-1 active. Called from
 // stopPreset() so closing Kodi returns you to your original
 // "Only DSI-1" layout automatically.
@@ -1352,6 +1389,7 @@ function disableHdmiExtended() {
     if (!io.hdmi) return;
     xUserCmd('xrandr --output ' + io.hdmi + ' --off' +
              (io.dsi ? ' --output ' + io.dsi + ' --primary --auto' : ''));
+    pinTouchToDsi();
 }
 
 // Compose a shell command that:
@@ -1385,21 +1423,180 @@ var TVMB_PRESET_CMD = {
 // own xrandr setup) and we'd be ripping the rug out from under
 // it. tvmbHdmiOwned is set true when enableHdmiExtended() actually
 // reconfigures, false when it left an existing layout alone.
+// ── YouTube TV on the TV, over Kodi ─────────────────────────────────────
+// Started from the YouTube item in the Flipper One Kodi skin (Kali only):
+// a separate Chromium (own profile, Ghostery) shows youtube.com/tv full-
+// screen on HDMI. It says it is a TV (Cobalt, YouTube's TV app engine);
+// an ordinary browser gets "download the app". The TV Media Box app is
+// the remote: youtube-remote.py presses keys in the page over DevTools,
+// so the Flipper UI keeps the controller. Closes with Kodi.
+var YT_URL      = 'https://www.youtube.com/tv';
+var YT_PROFILE  = '/home/' + MEDIA_USER + '/.config/flipper-youtube';
+var YT_GHOSTERY = '/home/' + MEDIA_USER + '/.local/share/flipper-youtube/ghostery';
+var YT_PORT     = 9224;
+var YT_UA = 'Mozilla/5.0 (X11; Linux aarch64) AppleWebKit/537.36 (KHTML, like Gecko) ' +
+            'Chrome/139.0.0.0 Safari/537.36 Cobalt/25.lts.1-qa (unlike Gecko) v8/8.8.278.17-jit ' +
+            'gles Starboard/15, RaspberryPi_RPi4_2024/Firmware (Raspberry, Pi4, Wired)';
+var YT_KEYS = ['up', 'down', 'left', 'right', 'ok', 'back', 'playpause'];
+var ytRemote = null;
+
+// pgrep: true when it runs. A check that times out (busy Pi) counts as
+// running: only pgrep's own "no match" (exit 1) means gone.
+function procRunning(args) {
+    try { require('child_process').execFileSync('pgrep', args, { timeout: 5000, stdio: 'ignore' }); return true; }
+    catch (e) { return e.status === 1 ? false : true; }
+}
+function youtubeRunning() {
+    // No shell: its own command line would match the pattern too.
+    return procRunning(['-f', '--', '--user-data-dir=' + YT_PROFILE]);
+}
+var ytStartedAt = 0;
+
+// HDMI output's place on the X screen: { x, y, w, h } or null.
+function hdmiRect() {
+    try {
+        var out = execSync(asUserX('xrandr --current'), { timeout: 5000 }).toString();
+        var m = out.match(/^HDMI-\d connected (?:primary )?(\d+)x(\d+)\+(\d+)\+(\d+)/m);
+        if (m) return { w: +m[1], h: +m[2], x: +m[3], y: +m[4] };
+    } catch (e) {}
+    return null;
+}
+
+function youtubeStart() {
+    if (Date.now() - ytStartedAt < 30000 || youtubeRunning()) return { success: true, already: true };
+    var r = hdmiRect();
+    if (!r) return { success: false, error: 'HDMI is not on' };
+    var args = ['-u', MEDIA_USER, '--', 'env', 'DISPLAY=' + X_DISPLAY, 'XAUTHORITY=' + X_AUTHORITY,
+        'HOME=/home/' + MEDIA_USER,
+        // kali's sound server (PipeWire), else Chromium plays no sound
+        'XDG_RUNTIME_DIR=/run/user/1000', 'DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus',
+        'chromium',
+        '--user-data-dir=' + YT_PROFILE, '--user-agent=' + YT_UA,
+        '--kiosk', '--app=' + YT_URL,
+        '--window-position=' + r.x + ',' + r.y, '--window-size=' + r.w + ',' + r.h,
+        '--remote-debugging-port=' + YT_PORT, '--remote-debugging-address=127.0.0.1',
+        '--no-first-run', '--noerrdialogs', '--disable-infobars', '--password-store=basic',
+        '--disable-session-crashed-bubble', '--disable-features=Translate',
+        '--autoplay-policy=no-user-gesture-required'];
+    if (fs.existsSync(YT_GHOSTERY)) args.push('--load-extension=' + YT_GHOSTERY);
+    // Own systemd scope: survives a restart of this server (Kodi does too).
+    var child = spawn('systemd-run', ['--scope', '--quiet', '--collect', '--', 'runuser'].concat(args),
+                      { detached: true, stdio: 'ignore' });
+    child.unref();
+    ytStartedAt = Date.now();
+    ytRemote = spawn('python3', [path.join(__dirname, 'youtube-remote.py'), String(YT_PORT)],
+                     { stdio: ['pipe', 'ignore', 'ignore'] });
+    ytRemote.on('exit', function() { ytRemote = null; });
+    ytRemote.stdin.on('error', function() {});
+    console.log('[youtube] started on HDMI ' + r.w + 'x' + r.h + ' @ ' + r.x + ',' + r.y);
+    return { success: true };
+}
+
+function youtubeKey(name) {
+    if (YT_KEYS.indexOf(name) < 0) return false;
+    if (!ytRemote && youtubeRunning()) {     // server restarted meanwhile
+        ytRemote = spawn('python3', [path.join(__dirname, 'youtube-remote.py'), String(YT_PORT)],
+                         { stdio: ['pipe', 'ignore', 'ignore'] });
+        ytRemote.on('exit', function() { ytRemote = null; });
+        ytRemote.stdin.on('error', function() {});
+    }
+    if (!ytRemote) return false;
+    ytRemote.stdin.write(name + '\n');
+    return true;
+}
+
+function youtubeStop() {
+    try { require('child_process').execFileSync('pkill', ['-f', '--', '--user-data-dir=' + YT_PROFILE], { timeout: 3000 }); } catch (e) {}
+    if (ytRemote) { try { ytRemote.kill(); } catch (e) {} ytRemote = null; }
+}
+
+// Sound goes with the picture: while Kodi (and YouTube over it) is on the
+// TV, PipeWire's default output is the HDMI one; back to the output from
+// before when the app closes. A Bluetooth speaker in use stays.
+var TV_AUDIO_PREV = '/run/flipper-tv-audio-prev';
+function tvAudioToHdmi() {
+    try {
+        var def = '';
+        try { def = pactlSync(['get-default-sink']).trim(); } catch (e) {}
+        if (/^bluez_output\./.test(def)) return;
+        var hdmi = pulseSinks().filter(function(x) { return /hdmi/i.test(x.name); })[0];
+        if (!hdmi || hdmi.name === def) return;
+        if (def && !fs.existsSync(TV_AUDIO_PREV)) fs.writeFileSync(TV_AUDIO_PREV, def);
+        pactlSync(['set-default-sink', hdmi.name]);
+        console.log('[tvmb] sound to HDMI (' + hdmi.name + ')');
+    } catch (e) { console.warn('[tvmb] sound to HDMI failed: ' + e.message); }
+}
+function tvAudioRestore() {
+    try {
+        if (!fs.existsSync(TV_AUDIO_PREV)) return;
+        var prev = fs.readFileSync(TV_AUDIO_PREV, 'utf8').trim();
+        fs.unlinkSync(TV_AUDIO_PREV);
+        if (prev) { pactlSync(['set-default-sink', prev]); console.log('[tvmb] sound back to ' + prev); }
+    } catch (e) { console.warn('[tvmb] sound restore failed: ' + e.message); }
+}
+
+// Kodi started by the TV Media Box app lives only while the app is open.
+// The app asks /api/tvmb/status every 3 s; when that stops for 20 s (app
+// closed without Back, page reloaded or crashed), stop Kodi, YouTube,
+// HDMI and the TV sound. The flag in /run survives a server restart.
+var TVMB_FLAG = '/run/flipper-tvmb-kodi';
+var tvmbLastSeen = Date.now();
+setInterval(function() {
+    if (!fs.existsSync(TVMB_FLAG) || Date.now() - tvmbLastSeen < 20000) return;
+    console.log('[tvmb] app no longer open, stopping its Kodi');
+    stopPreset();
+}, 5000);
+
 function stopPreset() {
+    try { fs.unlinkSync(TVMB_FLAG); } catch (e) {}
+    console.log('[tvmb] stop: Kodi' + (youtubeRunning() ? ' and YouTube' : '') + ' closing, HDMI off');
+    youtubeStop();
     if (tvmbPresetChild) {
         try { tvmbPresetChild.kill('SIGTERM'); } catch (e) {}
         tvmbPresetChild = null;
         tvmbPresetName  = null;
     }
     try { execSync('killall kodi.bin kodi', { timeout: 2000 }); } catch (e) {}
-    if (tvmbHdmiOwned) {
-        try { disableHdmiExtended(); } catch (e) {}
-        tvmbHdmiOwned = false;
-    }
+    // Wait (up to 8 s) until Kodi is gone, so the next one starts clean.
+    try {
+        execSync('for i in $(seq 1 40); do pgrep -x kodi.bin >/dev/null || exit 0; sleep 0.2; done',
+                 { timeout: 10000, shell: '/bin/sh' });
+    } catch (e) {}
+    // Still there after 8 s (hung, e.g. stuck after an external program):
+    // end it hard.
+    try { execSync('pgrep -x kodi.bin >/dev/null && pkill -9 -x kodi.bin; true', { timeout: 3000, shell: '/bin/sh' }); } catch (e) {}
+    // Kodi saved its settings to the shared Media partition as it closed:
+    // put them on the card now, not up to 30 s later (a power cut in
+    // between left an empty settings file).
+    try { execSync('sync', { timeout: 15000 }); } catch (e) {}
+    // Back to this UI alone: HDMI off, also when it was already on before
+    // Kodi started (the Flipper UI runs with HDMI off, see flipper-session).
+    try { disableHdmiExtended(); } catch (e) {}
+    tvmbHdmiOwned = false;
+    tvAudioRestore();
 }
 
 
+// Kali and LibreELEC share Kodi's guisettings.xml and addons on the Media
+// partition (pi4/kodi-shared). Before Kodi starts here, put Kali's own
+// values back: HDMI-2, PipeWire, the web server this app remotes Kodi by.
+var KODI_PIN_SCRIPT = '/media/MEDIA/kodi/kodi-pin-settings.py';
+function kodiPinSettings() {
+    if (!fs.existsSync(KODI_PIN_SCRIPT)) return;
+    try {
+        var out = require('child_process').execFileSync('python3', [KODI_PIN_SCRIPT,
+            '/home/' + MEDIA_USER + '/.kodi/userdata/guisettings.xml',
+            '/media/MEDIA/kodi/pins-kali.txt'], { timeout: 30000 }).toString().trim();
+        if (out) console.log('[tvmb] Kodi settings ' + out);
+    } catch (e) { console.warn('[tvmb] Kodi settings pin failed: ' + e.message); }
+}
+
 function startPreset(presetName) {
+    if (!TVMB_PRESET_CMD[presetName]) return { success: false, error: 'Unknown / unsupported preset: ' + presetName };
+    // Stop what runs first: stopPreset() turns HDMI off again when this
+    // server turned it on, so after the HDMI setup below it would undo it
+    // and Kodi would start on DSI-1.
+    stopPreset();
     // Auto-prep HDMI for the Kodi presets only. Other presets
     // (onboard, xfce) run on DSI-1 and don't need HDMI on.
     if (presetName === 'Kodi TV' || presetName === 'Kodi (standalone)') {
@@ -1417,6 +1614,10 @@ function startPreset(presetName) {
                 return { success: false, error: 'HDMI setup: ' + hdmi.error };
             }
             tvmbHdmiOwned = !alreadyExtended;     // we own it only if WE turned it on
+            pinTouchToDsi();
+            tvAudioToHdmi();
+            try { fs.writeFileSync(TVMB_FLAG, String(Date.now())); } catch (e) {}
+            tvmbLastSeen = Date.now();
             console.log('[tvmb] HDMI ready at ' + hdmi.hdmi +
                         (hdmi.geom ? ' ' + hdmi.geom.w + 'x' + hdmi.geom.h +
                                      ' @ ' + hdmi.geom.x + ',' + hdmi.geom.y : '') +
@@ -1424,8 +1625,7 @@ function startPreset(presetName) {
         }
 
     var cmd = TVMB_PRESET_CMD[presetName];
-    if (!cmd) return { success: false, error: 'Unknown / unsupported preset: ' + presetName };
-    stopPreset();
+    if (/^Kodi/.test(presetName)) kodiPinSettings();
     try {
         var child = spawn('sh', ['-c', cmd], { detached: true, stdio: 'ignore' });
         child.unref();
@@ -1440,6 +1640,19 @@ function startPreset(presetName) {
         });
         tvmbPresetChild = child;
         tvmbPresetName  = presetName;
+        if (/^Kodi/.test(presetName)) {
+            // Kodi takes the window focus when it opens (and again later while
+            // it sets up); this UI reads the controller only while focused.
+            // As long as this Kodi runs, hand the focus back whenever Kodi has
+            // it: Kodi needs none, the app remotes it over JSON-RPC.
+            spawn(path.join(__dirname, 'kodi-focus.sh'), [], {
+                detached: true, stdio: 'ignore',
+                env: { PATH: process.env.PATH, DISPLAY: X_DISPLAY, XAUTHORITY: X_AUTHORITY }
+            }).unref();
+            // Kodi turns its own controller input back on at start, so switch
+            // it off over JSON-RPC once Kodi answers (tries for 40 s).
+            kodiJoystickOff(20);
+        }
         return { success: true, preset: presetName };
     } catch (e) {
         return { success: false, error: (e.message || String(e)) };
@@ -3705,11 +3918,61 @@ function connectedDevices() {
 var SESSION_DEFAULT_FILE = '/var/lib/flipper-ui/default-session';
 var SESSION_PROFILES = [
     { id: 'kali',    name: 'Kali desktop',  bin: '/usr/bin/startxfce4' },
-    { id: 'kodi',    name: 'Kodi',          bin: '/usr/bin/kodi-standalone' },
+    // No 'kodi' here: Kodi alone took HDMI and left this device's screen black
+    // without controls. Kodi runs from the TV Media Box app, on the TV beside
+    // this UI (pi4/flipper-session still knows 'kodi').
     { id: 'flipper', name: 'Flipper One UI', bin: null },  // stays in this UI
     // Also in this UI: shares the internet over Wi-Fi and Ethernet (router.js)
-    { id: 'router',  name: 'Router',        bin: null, needs: '/usr/sbin/hostapd' }
+    { id: 'router',  name: 'Router',        bin: null, needs: '/usr/sbin/hostapd' },
+    // Systems of their own, on partitions of the boot card (pi4/multiboot.md).
+    // Started once with the firmware's one-time partition reboot: the next
+    // reboot or power-on is this system and this UI again.
+    { id: 'rpios',     name: 'Raspberry Pi OS', part: 'rpios-boot' },
+    { id: 'libreelec', name: 'TV Media Box',    part: 'libreelec-system', hdmi: true },   // LibreELEC: HDMI only
+    { id: 'openwrt',   name: 'OpenWrt',         part: 'openwrt-boot' }
 ];
+
+// The number of the partition named `label` (GPT name) on the disk this
+// system runs from, or null. Only that disk: the firmware boots from it.
+var bootDisk = null;
+var VCMAILBOX = ['/usr/bin/vcmailbox', '/usr/local/bin/vcmailbox'].filter(function(f) { return fs.existsSync(f); })[0] || 'vcmailbox';
+function partitionOf(label) {
+    try {
+        if (bootDisk === null) {
+            var src = require('child_process').execFileSync('findmnt', ['-no', 'SOURCE', '/']).toString().trim();
+            bootDisk = require('child_process').execFileSync('lsblk', ['-no', 'PKNAME', src]).toString().trim();
+        }
+        var dir = '/sys/class/block/' + bootDisk;
+        var parts = fs.readdirSync(dir).filter(function(n) { return n.indexOf(bootDisk) === 0; });
+        for (var i = 0; i < parts.length; i++) {
+            var ev = fs.readFileSync(dir + '/' + parts[i] + '/uevent', 'utf8');
+            var name = /^PARTNAME=(.*)$/m.exec(ev), num = /^PARTN=(\d+)$/m.exec(ev);
+            if (name && num && name[1] === label) return Number(num[1]);
+        }
+    } catch (e) {}
+    return null;
+}
+// The number autoboot.txt's boot_partition wants for a partition: on this
+// Pi's GPT card the bootloader counts only the FAT partitions (tested:
+// 2 started partition 2, 3 partition 4 and 4 partition 6).
+function bootNumberOf(label) {
+    var n = partitionOf(label);
+    if (n === null) return null;
+    try {
+        var rows = require('child_process').execFileSync('lsblk',
+            ['-nro', 'PARTN,FSTYPE', '/dev/' + bootDisk]).toString().trim().split('\n');
+        var count = 0;
+        rows.map(function(r) { return r.split(' '); })
+            .filter(function(c) { return c[0] && c[1] === 'vfat'; })
+            .sort(function(a, b) { return Number(a[0]) - Number(b[0]); })
+            .some(function(c) { count++; return Number(c[0]) === n; });
+        return count || null;
+    } catch (e) { return null; }
+}
+function profileAvailable(p) {
+    if (p.part) return partitionOf(p.part) !== null;
+    return fs.existsSync(p.needs || p.bin || '/');
+}
 var sessionPending   = '';   // chosen id, until flipper-session claims it
 var sessionLastClaim = 0;    // when flipper-session last polled
 var sessionUiLoaded  = false; // has the menu page loaded since the last UI start
@@ -3726,6 +3989,7 @@ function sessionDefault() {
 }
 function setSessionDefault(id) {
     if (!sessionProfile(id)) return { success: false, error: 'Unknown profile' };
+    if (sessionProfile(id).part) return { success: false, error: 'Starts once; this UI stays the default' };
     try {
         fs.mkdirSync(path.dirname(SESSION_DEFAULT_FILE), { recursive: true });
         fs.writeFileSync(SESSION_DEFAULT_FILE, id + '\n');
@@ -3734,6 +3998,30 @@ function setSessionDefault(id) {
 }
 function requestSession(id) {
     var p = sessionProfile(id);
+    if (p && p.part) {
+        var n = bootNumberOf(p.part);
+        if (n === null) return { success: false, error: p.name + ' is not on this card' };
+        // Start partition n once with the firmware's tryboot: autoboot.txt
+        // on the first FAT partition says partition 1 normally and n on a
+        // tryboot start; the tryboot flag is set in the firmware and is
+        // cleared by the next start. (A plain partition reboot,
+        // --reboot-argument=N, lost its number on this Pi.)
+        try {
+            fs.writeFileSync('/boot/firmware/autoboot.txt',
+                '# Written by the Flipper UI Boot menu (fake-flipctl2/server.js).\n' +
+                '[all]\ntryboot_a_b=1\nboot_partition=1\n[tryboot]\nboot_partition=' + n + '\n');
+            require('child_process').execFileSync('sync');
+        } catch (e) { return { success: false, error: 'Cannot write autoboot.txt' }; }
+        // After the answer is sent: set the tryboot flag and reboot. The
+        // kernel also sets the flag for the 'tryboot' reboot argument.
+        setTimeout(function() {
+            var cp = require('child_process');
+            cp.execFile(VCMAILBOX, ['0x00038064', '4', '0', '1'], function() {
+                cp.execFile('systemctl', ['reboot', '--reboot-argument=' + n + ' tryboot']);
+            });
+        }, 800);
+        return { success: true, reboot: n };
+    }
     if (!p || !p.bin) return { success: false, error: 'Unknown profile' };
     if (!fs.existsSync(p.bin)) return { success: false, error: p.name + ' is not installed' };
     if (Date.now() - sessionLastClaim > 5000) {
@@ -4985,6 +5273,30 @@ var server = http.createServer(function(req, res) {
     // spawn itself fails synchronously (e.g. /bin/sh missing).
     // A binary that's installed-but-missing-runtime-deps will spawn
     // OK here and die in the child; the exit handler clears state.
+    // ── /api/youtube/* ── YouTube TV over Kodi (see youtubeStart).
+    // start: from Kodi's skin on this device (curl), so localhost only.
+    if (req.url === '/api/youtube/start' && req.method === 'POST') {
+        if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host || '')) {
+            res.writeHead(403); res.end('{"success":false,"error":"Not allowed"}'); return;
+        }
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(youtubeStart()));
+        return;
+    }
+    if (req.url === '/api/youtube/stop' && req.method === 'POST') {
+        youtubeStop();
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end('{"success":true}');
+        return;
+    }
+    if (req.url === '/api/youtube/key' && req.method === 'POST') {
+        readJsonBody(req, function(err, data) {
+            var ok = youtubeKey(data && data.key);
+            res.writeHead(ok ? 200 : 400, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ success: ok }));
+        });
+        return;
+    }
     if (req.url === '/api/tvmb/start' && req.method === 'POST') {
         readJsonBody(req, function(err, data) {
             var preset = data && data.preset;
@@ -5040,18 +5352,14 @@ var server = http.createServer(function(req, res) {
         // that get orphaned/reparented, so we ask the OS directly.
         // pgrep exits 0 when >=1 match, 1 when none (throws). The `-a`
         // only changes stdout formatting; we rely solely on exit code.
-        var kodiRunning = false;
-        try {
-            execSync('pgrep -a kodi', { timeout: 2000 });
-            kodiRunning = true;
-        } catch (e) {
-            kodiRunning = false;
-        }
+        tvmbLastSeen = Date.now();          // the app is open (watchdog)
+        var kodiRunning = procRunning(['-x', 'kodi.bin']);
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({
             running:     !!tvmbPresetChild,
             preset:      tvmbPresetName,
-            kodiRunning: kodiRunning
+            kodiRunning: kodiRunning,
+            youtubeRunning: youtubeRunning()
         }));
         return;
     }
@@ -6156,7 +6464,7 @@ var server = http.createServer(function(req, res) {
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({
             profiles: SESSION_PROFILES.map(function(p) {
-                return { id: p.id, name: p.name, available: fs.existsSync(p.needs || p.bin || '/') };
+                return { id: p.id, name: p.name, available: profileAvailable(p), once: !!p.part, hdmi: !!p.hdmi };
             }),
             default: sessionDefault()
         }));
@@ -6171,6 +6479,11 @@ var server = http.createServer(function(req, res) {
     }
     if ((req.url === '/api/session/boot' || req.url === '/api/session/default')
         && req.method === 'POST') {
+        // Only this device's own screen may switch systems or set the default.
+        if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host || '')
+            || req.headers.origin && req.headers.origin !== 'http://' + req.headers.host) {
+            res.writeHead(403); res.end('{"success":false,"error":"Not allowed"}'); return;
+        }
         readJsonBody(req, function(err, data) {
             var id = data && data.id;
             var r = req.url === '/api/session/boot' ? requestSession(id) : setSessionDefault(id);
