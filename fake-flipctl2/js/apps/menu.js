@@ -308,10 +308,19 @@ var MenuScene = (function() {
                                  iconAnimated: (typeof AnimatedIcons !== 'undefined')
                                      ? AnimatedIcons.internet_radio_anim
                                      : null },
-            'Spectrum':        { factory:      ConnectDeviceScene.before('wispy', function(sm) { return new SpectrumScene(sm); }),
+            'Spectrum (Wi-Spy)': { factory:      ConnectDeviceScene.before('wispy', function(sm) { return new SpectrumScene(sm); }),
                                  icon:         Icons.testing,
                                  iconAnimated: null },
-            'Sub-GHz':         { factory:      function(sm) { return SubGhzScene.menu(sm); },
+            'Sensors':         { factory:      ConnectDeviceScene.before('cc1101', function(sm) { return new SensorsScene(sm); }, true),
+                                 icon:         SensorsScene.ICON,
+                                 iconAnimated: null },
+            'Wi-Fi channel':   { factory:      ConnectDeviceScene.before('nrf24', function(sm) { return new WifiChannelScene(sm); }, true),
+                                 icon:         WifiChannelScene.ICON,
+                                 iconAnimated: null },
+            '2.4 GHz scanner': { factory:      ConnectDeviceScene.before('nrf24', function(sm) { return new Nrf24Scene(sm); }, true),
+                                 icon:         Nrf24Scene.ICON,
+                                 iconAnimated: null },
+            'Sub-GHz':         { factory:      ConnectDeviceScene.before('cc1101', function(sm) { return SubGhzScene.menu(sm); }, true),
                                  icon:         SubGhzScene.ICON,
                                  iconAnimated: null },
             'Wardriving':      { factory:      ConnectDeviceScene.before('gps', function(sm) { return new WardriveScene(sm); }),
@@ -369,7 +378,7 @@ var MenuScene = (function() {
                                      ? Icons.media : null,
                                  iconAnimated: null }
         };
-        var order = ['Internet radio', 'Spectrum', 'Sub-GHz', 'Wardriving', 'Satellites', 'Nmap', 'Network traffic', 'Network bridge', 'Wi-Fi monitor', 'Bluetooth', 'Flipper remote', 'Wall of Flippers', 'Camera', 'Voice recorder', 'Walkie Talkie', 'TV Media Box', 'Serial terminal', 'Marauder'];
+        var order = ['Internet radio', 'Spectrum (Wi-Spy)', 'Sub-GHz', 'Sensors', '2.4 GHz scanner', 'Wi-Fi channel', 'Wardriving', 'Satellites', 'Nmap', 'Network traffic', 'Network bridge', 'Wi-Fi monitor', 'Bluetooth', 'Flipper remote', 'Wall of Flippers', 'Camera', 'Voice recorder', 'Walkie Talkie', 'TV Media Box', 'Serial terminal', 'Marauder'];
         // With the TV Media Box target active, that app lives in the
         // main menu's first slot — drop it from Apps to avoid showing
         // it twice.
@@ -380,7 +389,7 @@ var MenuScene = (function() {
         // Grouped, so the list stays short. Every app is in one group.
         var GROUPS = [
             ['Network',  ['Nmap', 'Network traffic', 'Network bridge']],
-            ['Wireless', ['Sub-GHz', 'Wi-Fi monitor', 'Bluetooth', 'Marauder', 'Spectrum', 'Wall of Flippers', 'Flipper remote']],
+            ['Wireless', ['Sub-GHz', 'Sensors', '2.4 GHz scanner', 'Wi-Fi channel', 'Wi-Fi monitor', 'Bluetooth', 'Marauder', 'Spectrum (Wi-Spy)', 'Wall of Flippers', 'Flipper remote']],
             ['GPS',      ['Wardriving', 'Satellites']],
             ['Media',    ['Internet radio', 'Camera', 'Voice recorder', 'Walkie Talkie', 'TV Media Box']],
             ['Tools',    ['Serial terminal']]

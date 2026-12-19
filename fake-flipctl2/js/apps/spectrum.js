@@ -32,8 +32,8 @@ var SpectrumScene = (function() {
 
     function SpectrumScene(sceneManager) {
         this.sceneManager    = sceneManager || null;
-        this.displayName     = 'Spectrum';
-        this.breadcrumbTitle = 'Spectrum';
+        this.displayName     = 'Spectrum (Wi-Spy)';
+        this.breadcrumbTitle = 'Spectrum (Wi-Spy)';
         this._isApp   = true;
         this._sweep   = null;
         this._peak    = [];

@@ -32,7 +32,14 @@ var Dolphin = (function() {
         'Wall of Flippers': [{ title: 'Wall of Flippers', text: 'Other Flippers nearby, and Bluetooth spam when someone tries it.' }],
         'Files': [{ title: 'Files', text: 'Two sides: copy and move go to the other one. Admin is root, so careful there.' }],
         'Satellites': [{ title: 'Satellites', text: 'Filled ones are used for the position. Outside works best!' }],
-        'Spectrum': [{ title: 'Spectrum', text: 'Needs the Wi-Spy. Up and down jump between Wi-Fi channels.' }]
+        'Spectrum (Wi-Spy)': [{ title: 'Spectrum', text: 'Needs the Wi-Spy. Up and down jump between Wi-Fi channels.' }],
+        'Frequency analyzer': [{ title: 'Sub-GHz', text: 'Press a remote close by. Read listens on the frequency I found.' }],
+        'Sub-GHz read': [{ title: 'Sub-GHz', text: 'I only listen. Save keeps a signal as a .sub file for your Flipper Zero.' }],
+        'Sub-GHz waterfall': [{ title: '433 MHz', text: 'Press a remote and watch it appear. Read listens where the cursor is.' }],
+        'Sub-GHz alerts': [{ title: 'Alerts', text: 'Tick a saved signal. When I hear it again, I come and tell you.' }],
+        'Sensors': [{ title: 'Sensors', text: 'Weather stations nearby show up by themselves. Always keeps listening.' }],
+        'Wi-Fi channel': [{ title: 'Wi-Fi channel', text: 'I listen for a minute. Only 1, 6 and 11 do not overlap, so I pick from those.' }],
+        '2.4 GHz scanner': [{ title: '2.4 GHz', text: 'B marks Bluetooth. A busy Wi-Fi channel lights up while it streams.' }]
     };
     // The (?) on the tab, as in the design.
     var HELP = Icons.fromRows([

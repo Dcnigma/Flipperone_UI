@@ -50,6 +50,27 @@ Screenshots are the 256 x 144 screen at 4x, taken in headless Chromium.
   | 8 | GDO2 | 18 (GPIO24) |
 
   SPI must be on (`dtparam=spi=on`). Pins 3-6 stay free for the touchscreen.
+- Optional: an nRF24L01+ module (the PA+LNA board with an antenna works) for
+  the 2.4 GHz scanner, on its own SPI bus so no wires are shared with the
+  CC1101 (`dtoverlay=spi5-1cs` in config.txt, then /dev/spidev5.0). Same
+  2x4 pin order as the CC1101 board:
+
+  | nRF24 pin | Signal | Pi header pin |
+  |---|---|---|
+  | 1 (square pad) | GND | 34 |
+  | 2 | VCC, 3.3 V only | 1 |
+  | 3 | CE | 15 (GPIO22) |
+  | 4 | CSN | 32 (GPIO12) |
+  | 5 | SCK | 10 (GPIO15) |
+  | 6 | MOSI | 8 (GPIO14) |
+  | 7 | MISO | 33 (GPIO13) |
+  | 8 | IRQ (not used) | 16 (GPIO23) |
+
+  Nothing else may claim GPIO12-15 (no serial console on them, no GPIO
+  buttons on GPIO13).
+- Sub-GHz and the 2.4 GHz scanner ask for their module when it does not
+  answer (`spi_probe.py` reads a fixed register over SPI) and open by
+  themselves once it does. Plug modules in and out with the Pi off.
 
 ## What it does
 
@@ -97,7 +118,7 @@ screen a sad dolphin rests on the floor of the jar. Kept in
 | Group | Apps |
 |---|---|
 | Network | Nmap, Network traffic, Network bridge |
-| Wireless | Sub-GHz (CC1101, receive only: Read decodes remotes and sensors with rtl_433 and saves them as Flipper Zero .sub files in media-box/subghz, Frequency analyzer), Wi-Fi monitor, Bluetooth, Marauder (ESP32 on USB: Wi-Fi and Bluetooth scans, channel map), Spectrum (Wi-Spy), Wall of Flippers, Flipper remote |
+| Wireless | Wi-Fi channel (nRF24 for a minute plus the networks around: which of channels 1, 6 and 11 is quietest, and whether to move your own network), Sensors (CC1101: weather stations and thermometers nearby as tiles, 24 h graph, names, can keep listening in the background; Sub-GHz goes first), 2.4 GHz scanner (nRF24L01+: how busy each channel 2400-2525 MHz is, Wi-Fi channel ruler, waterfall), Sub-GHz (CC1101, receive only: Read decodes remotes and sensors with rtl_433 and saves them, named on the on-screen keyboard and renamable, as Flipper Zero .sub files in media-box/subghz, Frequency analyzer, Waterfall 433 MHz: 433.0-434.8 MHz as a spectrum and waterfall, Alerts: the dolphin says so when a watched saved signal is received again; one receiver shared with Sensors that hops between the frequencies of the ticked signals, any AM signal the CC1101 receives), Wi-Fi monitor, Bluetooth, Marauder (ESP32 on USB: Wi-Fi and Bluetooth scans, channel map), Spectrum (Wi-Spy), Wall of Flippers, Flipper remote |
 | GPS | Wardriving, Satellites |
 | Media | Internet radio, Camera, Voice recorder, Walkie Talkie, TV Media Box |
 | Tools | Serial terminal (USB serial devices; ESP32 firmware: Marauder, your own `.bin` files from `~/Firmware`, backups) |

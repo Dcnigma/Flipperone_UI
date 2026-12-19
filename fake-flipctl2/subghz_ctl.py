@@ -163,6 +163,72 @@ def analyzer():
         chip.close()
 
 
+# ── Waterfall ────────────────────────────────────────────────────────
+# 433.020-434.820 MHz: 433.42, 433.92 and 434.42 fall on the grid.
+WF_START, WF_STEP, WF_N = 433.020, 0.025, 73
+
+
+def waterfall():
+    """Sweep the 433 MHz band again and again with a narrow (58 kHz)
+    filter: one RSSI per 25 kHz, about 7 sweeps a second. Two readings
+    per point, the higher one: a remote sends in pulses, one reading
+    often falls between them."""
+    chip = open_chip()
+    chip.strobe(SIDLE)
+    chip.write(0x10, 0xF7)
+    out(type='ready', version=chip.version, start=WF_START, step=WF_STEP, n=WF_N)
+    floor = None
+    try:
+        while True:
+            levels = []
+            for i in range(WF_N):
+                chip.tune(WF_START + i * WF_STEP)
+                time.sleep(0.0012)
+                a = chip.rssi()
+                time.sleep(0.0004)
+                levels.append(round(max(a, chip.rssi()), 1))
+            med = sorted(levels)[WF_N // 2]
+            floor = med if floor is None else floor * 0.9 + med * 0.1
+            out(type='sweep', rssi=levels, floor=round(floor, 1))
+    finally:
+        chip.close()
+
+
+# ── Signature of a saved .sub ────────────────────────────────────────
+def sub_signature(path):
+    """Decode a Flipper RAW .sub file as read() decodes a live burst, so
+    Alerts can compare the two. Prints {mhz, decoded | code, ...}."""
+    mhz, vals, preset = None, [], ''
+    with open(path) as f:
+        for line in f:
+            if line.startswith('Preset:'):
+                preset = line.split(':', 1)[1].strip()
+            elif line.startswith('Frequency:'):
+                mhz = int(line.split(':', 1)[1]) / 1e6
+            elif line.startswith('RAW_Data:'):
+                vals += [int(v) for v in line.split(':', 1)[1].split()]
+    if not mhz or len(vals) < 16:
+        out(type='error', text='Not a RAW .sub file')
+        return
+    # Same-sign neighbours belong together; then (on, off) pairs.
+    merged = []
+    for v in vals:
+        if merged and (v > 0) == (merged[-1] > 0):
+            merged[-1] += v
+        else:
+            merged.append(v)
+    pulses, hi = [], None
+    for v in merged:
+        if v > 0:
+            hi = v
+        elif hi is not None:
+            pulses.append((hi, -v))
+            hi = None
+    if hi is not None:
+        pulses.append((hi, 10000))
+    out(type='signature', mhz=round(mhz, 3), preset=preset, **decode(pulses, mhz))
+
+
 # ── Read ─────────────────────────────────────────────────────────────
 def to_ook(pulses, mhz):
     lines = ['%d %d' % pg for pg in pulses]
@@ -187,19 +253,68 @@ def rtl433(path, extra=()):
     return found, r.stdout + r.stderr
 
 
+# Signals rtl_433 does not know, by a piece of their bit pattern:
+# (name, flex decoder, hex that must be in a row).
+KNOWN = [
+    # Tesla charge port opener (public: TeslaChargeDoorOpener), 400 us PCM.
+    # rtl_433 alone calls it an Oregon Scientific CM180i.
+    ('Tesla charge port', 'n=Tesla,m=OOK_PCM,s=400,l=400,r=10000', '8acb32cccccb4d2d4ad34cab4b'),
+]
+
+
+def split_repeats(pulses):
+    """A burst sent with "hold to repeat" is the same frame many times over,
+    with a longer pause between them. Returns (one frame, how many)."""
+    gaps = sorted(g for _, g in pulses[:-1])
+    if len(gaps) < 16:
+        return pulses, 1
+    limit = max(gaps[len(gaps) // 2] * 4, 2000)
+    frames, cur = [], []
+    for hi, gap in pulses:
+        cur.append((hi, gap))
+        if gap > limit:
+            frames.append(cur)
+            cur = []
+    if cur:
+        frames.append(cur)
+    frames = [f for f in frames if len(f) >= 8]
+    if len(frames) < 2:
+        return pulses, 1
+    # The most common frame length is the real frame; take one from the middle.
+    sizes = {}
+    for f in frames:
+        sizes[len(f)] = sizes.get(len(f), 0) + 1
+    n = max(sizes, key=lambda k: (sizes[k], k))
+    same = [f for f in frames if len(f) == n]
+    frame = list(same[len(same) // 2])
+    frame[-1] = (frame[-1][0], 10000)
+    return frame, len(same)
+
+
 def decode(pulses, mhz):
-    """rtl_433's own decoders first; else its pulse analyzer and a flex decoder."""
+    """Known extras, then rtl_433's own decoders on the whole burst; else its
+    pulse analyzer and a flex decoder on one repeat."""
     fd, path = tempfile.mkstemp(suffix='.ook')
     try:
         with os.fdopen(fd, 'w') as f:
             f.write(to_ook(pulses, mhz))
+        for name, spec, pattern in KNOWN:
+            found, _ = rtl433(path, ['-R', '0', '-X', spec])
+            rows = [r for d in found for r in d.get('rows', [])]
+            hits = [r for r in rows if pattern in (r.get('data') or '')]
+            if hits:
+                return {'decoded': {'model': name, 'repeats': len(hits)}}
         found, _ = rtl433(path)
         if found:
             return {'decoded': found[0]}
+        frame, repeats = split_repeats(pulses)
+        with open(path, 'w') as f:
+            f.write(to_ook(frame, mhz))
         _, text = rtl433(path, ['-A'])
         mod = re.search(r'Guessing modulation: (.+)', text)
         flex = re.search(r"-X '([^']+)'", text)
-        res = {'decoded': None, 'modulation': mod.group(1).strip() if mod else None}
+        res = {'decoded': None, 'modulation': mod.group(1).strip() if mod else None,
+               'repeats': repeats}
         if flex:
             spec = re.sub(r'^n=[^,]*', 'n=Unknown', flex.group(1))
             m = dict(kv.split('=', 1) for kv in spec.split(',') if '=' in kv)
@@ -217,7 +332,15 @@ def decode(pulses, mhz):
         os.unlink(path)
 
 
-def read(mhz):
+def read(mhzs):
+    """Receive and decode. mhzs: one frequency, or several to hop between
+    (like the Flipper Zero's Hopping): a few ms on each, measuring only the
+    signal strength; when one has a signal it stays there for the rest of
+    the press (remotes repeat their frame for up to a second) and a moment
+    after, then hops on."""
+    if not isinstance(mhzs, list):
+        mhzs = [mhzs]
+    mhz = mhzs[0]
     try:
         import gpiod
         from gpiod.line import Edge, Bias
@@ -229,7 +352,7 @@ def read(mhz):
         sys.exit(1)
     chip = open_chip()
     chip.tune(mhz)
-    out(type='ready', version=chip.version, mhz=mhz)
+    out(type='ready', version=chip.version, mhz=mhz, mhzs=mhzs)
 
     req = gpiod.request_lines('/dev/gpiochip0', consumer='subghz',
                               event_buffer_size=4096,
@@ -237,44 +360,60 @@ def read(mhz):
                                                                bias=Bias.PULL_DOWN)})
     lock = threading.Lock()
     edges = []          # (t_ns, rising)
-    state = {'floor': None, 'active': False, 'start': 0, 'last': 0, 'peak': -200.0}
+    hop = len(mhzs) > 1
+    # Per frequency: its noise floor (and samples until there is one).
+    floors = {m: None for m in mhzs}
+    hists = {m: [] for m in mhzs}
+    state = {'active': False, 'start': 0, 'last': 0, 'peak': -200.0, 'mhz': mhz, 'stay': 0}
     HANG_NS, PRE_NS = 25_000_000, 3_000_000
+    STAY_NS = 600_000_000       # after a burst: stay for more presses
     bursts = []
 
     def level_loop():
         n = 0
-        hist = []
+        cur = 0
         while True:
+            m = mhzs[cur]
             r = chip.rssi()
+            if hop:
+                # A pulse may fall between two readings: take the higher.
+                time.sleep(0.0004)
+                r = max(r, chip.rssi())
             now = time.monotonic_ns()
-            if state['floor'] is None:
-                hist.append(r)
-                if len(hist) >= 50:
-                    state['floor'] = sorted(hist)[len(hist) // 2]
-                time.sleep(0.003)
-                continue
-            thr = state['floor'] + 10
-            if r > thr:
-                if not state['active']:
-                    state['active'], state['start'], state['peak'] = True, now, r
-                state['last'] = now
-                state['peak'] = max(state['peak'], r)
+            if floors[m] is None:
+                hists[m].append(r)
+                if len(hists[m]) >= (20 if hop else 50):
+                    floors[m] = sorted(hists[m])[len(hists[m]) // 2]
             else:
-                # Slowly follow the noise floor while nothing is received.
-                if not state['active']:
-                    state['floor'] = state['floor'] * 0.995 + r * 0.005
-                elif now - state['last'] > HANG_NS:
-                    state['active'] = False
-                    with lock:
-                        bursts.append((state['start'] - PRE_NS, state['last'] + PRE_NS, state['peak']))
+                floor = floors[m]
+                if r > floor + 10:
+                    if not state['active']:
+                        state.update(active=True, start=now, peak=r, mhz=m)
+                    state['last'] = now
+                    state['peak'] = max(state['peak'], r)
+                else:
+                    # Slowly follow the noise floor while nothing is received.
+                    if not state['active']:
+                        floors[m] = floor * (0.98 if hop else 0.995) + r * (0.02 if hop else 0.005)
+                    elif now - state['last'] > HANG_NS:
+                        state['active'] = False
+                        state['stay'] = now + STAY_NS
+                        with lock:
+                            bursts.append((state['start'] - PRE_NS, state['last'] + PRE_NS,
+                                           state['peak'], state['mhz']))
             n += 1
-            if n % 33 == 0:
-                out(type='level', rssi=round(r, 1), floor=round(state['floor'], 1))
-            time.sleep(0.003)
+            if n % (33 if not hop else 40) == 0:
+                out(type='level', rssi=round(r, 1), floor=round(floors[m] or r, 1), mhz=m)
+            if hop and not state['active'] and now > state['stay']:
+                cur = (cur + 1) % len(mhzs)
+                chip.tune(mhzs[cur])
+                time.sleep(0.0015)       # settle before the RSSI means something
+            else:
+                time.sleep(0.003)
 
     threading.Thread(target=level_loop, daemon=True).start()
 
-    def handle(start, end, peak):
+    def handle(start, end, peak, mhz):
         with lock:
             ev = [e for e in edges if start <= e[0] <= end]
             # Keep only what may still matter.
@@ -335,10 +474,15 @@ if __name__ == '__main__':
     try:
         if len(sys.argv) >= 2 and sys.argv[1] == 'analyzer':
             analyzer()
+        elif len(sys.argv) >= 3 and sys.argv[1] == 'signature':
+            sub_signature(sys.argv[2])
+        elif len(sys.argv) >= 2 and sys.argv[1] == 'waterfall':
+            waterfall()
         elif len(sys.argv) >= 3 and sys.argv[1] == 'read':
-            read(float(sys.argv[2]))
+            # One frequency, or several with commas to hop between.
+            read([float(x) for x in sys.argv[2].split(',') if x])
         else:
-            out(type='error', text='usage: analyzer | read <MHz>')
+            out(type='error', text='usage: analyzer | waterfall | read <MHz>[,<MHz>...] | signature <file.sub>')
             sys.exit(2)
     except (KeyboardInterrupt, BrokenPipeError):
         pass

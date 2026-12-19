@@ -12,8 +12,9 @@
  *   what rtl_433 decoded from each burst: a known device with its values, or
  *   an unknown remote with its bit code. Left/right changes the frequency,
  *   up/down picks a signal, OK or Details shows all of it, Clear empties
- *   the list. In Details, Save keeps the signal as a Flipper Zero .sub
- *   file (RAW) in media-box/subghz (POST /api/subghz/save).
+ *   the list. In Details, Save asks for a name (on-screen keyboard) and
+ *   keeps the signal as a Flipper Zero .sub file (RAW) in media-box/subghz
+ *   (POST /api/subghz/save); once saved the button renames it instead.
  *
  * SubGhzScene.menu(sm): the Sub-GHz menu with both.
  */
@@ -36,6 +37,17 @@ var SubGhzScene = (function() {
         '..............'
     ]);
     var READ_FREQS = [315.00, 418.00, 433.42, 433.92, 434.42, 868.35];
+    // Read's last choice after the fixed ones: hop between the ticked
+    // frequencies (HopScene), kept in localStorage.
+    var HOP = 'hop', HOP_KEY = 'flipper.subghz.hop';
+    function hopList() {
+        var l;
+        try { l = JSON.parse(localStorage.getItem(HOP_KEY)); } catch (e) {}
+        l = (Array.isArray(l) ? l : [315, 433.92]).filter(function(m) { return READ_FREQS.indexOf(m) >= 0; });
+        return l.length ? l : [433.92];
+    }
+    function setHopList(l) { try { localStorage.setItem(HOP_KEY, JSON.stringify(l)); } catch (e) {} }
+    function hopText() { return 'Hop ' + hopList().map(function(m) { return +m.toFixed(2); }).join('+'); }
     var MIN_DB = -95, MAX_DB = -30;
 
     function repaint() { if (window.requestRender) window.requestRender(); }
@@ -183,6 +195,56 @@ var SubGhzScene = (function() {
         this._holdBtn.render(canvas);
     };
 
+    // ── Hop frequencies: which ones Read's Hopping goes through ────────
+    function HopScene(sceneManager) {
+        this.sceneManager    = sceneManager;
+        this.displayName     = 'Hop frequencies';
+        this.breadcrumbTitle = 'Hopping';
+        this._isApp = true;
+        this._sel   = 0;
+        this._list  = hopList();
+    }
+    HopScene.prototype.enter = function() {};
+    HopScene.prototype.exit = function() {};
+    HopScene.prototype.handleInput = function(action) {
+        var n = READ_FREQS.length;
+        if (action === 'back' || action === 'esc' || action === 'edit') {
+            setHopList(this._list);
+            return 'pop';
+        }
+        if (action === 'up') this._sel = (this._sel - 1 + n) % n;
+        if (action === 'down') this._sel = (this._sel + 1) % n;
+        if (action === 'ok') {
+            var m = READ_FREQS[this._sel], i = this._list.indexOf(m);
+            if (i >= 0 && this._list.length > 1) this._list.splice(i, 1);
+            else if (i < 0) this._list.push(m);
+            this._list.sort(function(a, b) { return a - b; });
+        }
+        repaint();
+    };
+    HopScene.prototype.handleTap = function(x, y) {
+        var i = Math.floor((y - 27) / 13);
+        if (i < 0 || i >= READ_FREQS.length) return true;
+        if (i === this._sel) return this.handleInput('ok');
+        this._sel = i;
+        return true;
+    };
+    HopScene.prototype.render = function(canvas) {
+        var h = helpers(canvas), self = this;
+        canvas.clear(BG);
+        UI.drawStatusBar(canvas, '');
+        h.text('Hop between these (OK ticks)', 4, 12);
+        READ_FREQS.forEach(function(m, i) {
+            var y = 27 + i * 13, c = '#000';
+            if (i === self._sel) { canvas.drawRect(0, y, canvas.w, 13, '#000'); c = BG; }
+            canvas.drawFrame(4, y + 3, 7, 7, c);
+            if (self._list.indexOf(m) >= 0) canvas.drawRect(6, y + 5, 3, 3, c);
+            h.text(mhzText(m), 15, y, c);
+            if (m > 779) h.right('needs an 868 MHz antenna', 252, y, c);
+        });
+        h.text('Fewer is better: each one gets less time', 4, 108, '#613708');
+    };
+
     // ── Read ────────────────────────────────────────────────────────
     var LIST_Y = 41, ROW_H = 14, ROWS = 6, DETAIL_H = 12;
     var signals = [];    // newest first; kept while the UI runs
@@ -199,6 +261,7 @@ var SubGhzScene = (function() {
         this._detailsBtn = new UI.MiddleToggleButton('Details', 1, 48, 4, 'edit', null, false);
         this._clearBtn   = new UI.MiddleButton('Clear', 3, 48, 4, 'del');
         this._saveBtn    = new UI.MiddleButton('Save', 3, 48, 4, 'del');
+        this._renameBtn  = new UI.MiddleButton('Rename', 3, 48, 4, 'del');
         this._note       = null;    // { text, at }: "Saved as ..." for a moment
     }
 
@@ -220,7 +283,8 @@ var SubGhzScene = (function() {
         closeStream(this);
         this._message = 'Starting...';
         this._level = null;
-        openStream(this, '/api/subghz/stream?mode=read&mhz=' + this._mhz, function(d) {
+        var mhz = this._mhz === HOP ? hopList().join(',') : this._mhz;
+        openStream(this, '/api/subghz/stream?mode=read&mhz=' + mhz, function(d) {
             if (d.type === 'ready') self._message = null;
             if (d.type === 'level') self._level = d;
             if (d.type === 'signal') {
@@ -239,7 +303,8 @@ var SubGhzScene = (function() {
     }
     function summary(s) {
         var d = s.decoded;
-        if (!d) return s.code ? '0x' + s.code : '';
+        if (!d) return s.code ? '0x' + s.code + (s.repeats > 1 ? ' x' + s.repeats : '') : '';
+        if (d.repeats) return 'x' + d.repeats;
         var parts = [];
         if (d.temperature_C !== undefined) parts.push(d.temperature_C + ' C');
         if (d.humidity !== undefined) parts.push(d.humidity + '%');
@@ -258,6 +323,7 @@ var SubGhzScene = (function() {
             });
         } else {
             if (s.code) rows.push(['Code', '0x' + s.code + ' (' + s.bits + ' bit)']);
+            if (s.repeats > 1) rows.push(['Repeats', s.repeats + 'x the same']);
             if (s.timing && s.timing.s) rows.push(['Timing', s.timing.s + ' / ' + s.timing.l + ' us']);
             if (s.modulation) rows.push(['Type', s.modulation]);
             rows.push(['Pulses', String(s.pulses)]);
@@ -265,13 +331,39 @@ var SubGhzScene = (function() {
         return rows;
     }
 
+    function suggestedName(s) {
+        var d = new Date(), p = function(n) { return ('0' + n).slice(-2); };
+        var model = String(s.decoded ? s.decoded.model : 'Unknown').replace(/[^A-Za-z0-9-]+/g, '_').slice(0, 24);
+        return model + '_' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate())
+             + '-' + (s.time || '').replace(/:/g, '').slice(0, 4);
+    }
+
+    // Save asks for a name first; a saved signal is renamed instead.
     SubGhzReadScene.prototype._save = function(s) {
         var self = this;
-        if (s.saved) { this._note = { text: 'Saved as ' + s.saved, at: Date.now() }; return; }
-        this._note = { text: 'Saving...', at: Date.now() };
-        fetch('/api/subghz/save', {
+        if (typeof TextInputScreen === 'undefined') return this._send(s, null);
+        var old = s.saved ? s.saved.replace(/\.sub$/, '') : null;
+        this.sceneManager.push(new TextInputScreen({
+            displayName: s.saved ? 'Rename signal' : 'Save signal',
+            title: s.saved ? 'New name' : 'Name for the .sub file',
+            initialText: old || suggestedName(s),
+            onSave: function(text) {
+                var name = String(text == null ? '' : text).trim();
+                if (!name || name === old) return;
+                self._send(s, name);
+            }
+        }));
+    };
+    SubGhzReadScene.prototype._send = function(s, name) {
+        var self = this;
+        this._note = { text: s.saved ? 'Renaming...' : 'Saving...', at: Date.now() };
+        var req = s.saved
+            ? { url: '/api/subghz/rename', body: { from: s.saved, to: name } }
+            : { url: '/api/subghz/save', body: { mhz: s.mhz, raw: s.raw, name: name,
+                                                 model: s.decoded ? s.decoded.model : 'Unknown' } };
+        fetch(req.url, {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ mhz: s.mhz, raw: s.raw, model: s.decoded ? s.decoded.model : 'Unknown' })
+            body: JSON.stringify(req.body)
         }).then(function(r) { return r.json(); }).then(function(r) {
             if (r.success) s.saved = r.name;
             self._note = { text: r.success ? 'Saved as ' + r.name : (r.error || 'Could not save'), at: Date.now() };
@@ -292,11 +384,16 @@ var SubGhzScene = (function() {
         } else if (action === 'del' && !det.toggled) {
             signals.length = 0;
             this._sel = 0;
+        } else if (!det.toggled && action === 'right' && this._mhz === HOP) {
+            // Right again on Hopping: choose what it hops between.
+            this.sceneManager.push(new HopScene(this.sceneManager));
+            return true;
         } else if (!det.toggled && (action === 'left' || action === 'right')) {
-            var i = READ_FREQS.indexOf(this._mhz);
-            if (i < 0) i = READ_FREQS.indexOf(433.92);
-            i = Math.max(0, Math.min(READ_FREQS.length - 1, i + (action === 'left' ? -1 : 1)));
-            if (READ_FREQS[i] !== this._mhz) { this._mhz = READ_FREQS[i]; this._listen(); }
+            var choices = READ_FREQS.concat([HOP]);
+            var i = choices.indexOf(this._mhz);
+            if (i < 0) i = choices.indexOf(433.92);
+            i = Math.max(0, Math.min(choices.length - 1, i + (action === 'left' ? -1 : 1)));
+            if (choices[i] !== this._mhz) { this._mhz = choices[i]; this._listen(); }
         } else if (!det.toggled && (action === 'up' || action === 'down') && signals.length) {
             this._sel = Math.max(0, Math.min(signals.length - 1, this._sel + (action === 'up' ? -1 : 1)));
         } else if ((action === 'ok' || action === 'edit') && signals.length) {
@@ -323,9 +420,11 @@ var SubGhzScene = (function() {
         if (this._message) { h.centred(this._message, 62); return; }
 
         // Frequency with arrows, and the live level.
-        h.text('< ' + mhzText(this._mhz) + ' >', 4, 13);
+        var hop = this._mhz === HOP;
+        h.text('< ' + (hop ? hopText() : mhzText(this._mhz)) + ' >', 4, 13);
         var lv = this._level;
-        h.right(lv ? lv.rssi + ' dBm' : '', 252, 13);
+        // Hopping: the level is of the frequency it is on right now.
+        h.right(lv ? lv.rssi + ' dBm' + (hop && lv.mhz ? ' ' + lv.mhz : '') : '', 252, 13);
         canvas.drawRoundFrame(4, 28, 248, 9, 2, '#000');
         if (lv) {
             canvas.drawRect(6, 30, Math.round(244 * level(lv.rssi)), 5, '#000');
@@ -343,7 +442,7 @@ var SubGhzScene = (function() {
             });
         } else if (!signals.length) {
             h.centred('Listening... press a remote', 70);
-            h.centred('Left/right: other frequency', 86);
+            h.centred(this._mhz === HOP ? 'Right again: choose frequencies' : 'Left/right: other frequency', 86);
         } else {
             var first = Math.max(0, Math.min(this._sel - 3, signals.length - ROWS));
             signals.slice(first, first + ROWS).forEach(function(s, i) {
@@ -362,7 +461,8 @@ var SubGhzScene = (function() {
             h.centred(this._note.text.slice(0, 40), 115, BG);
         }
         this._detailsBtn.render(canvas);
-        (this._detailsBtn.toggled ? this._saveBtn : this._clearBtn).render(canvas);
+        var sel = signals[this._sel];
+        (this._detailsBtn.toggled ? (sel && sel.saved ? this._renameBtn : this._saveBtn) : this._clearBtn).render(canvas);
     };
 
     // ── The Sub-GHz menu ────────────────────────────────────────────
@@ -371,8 +471,10 @@ var SubGhzScene = (function() {
         Analyzer: SubGhzAnalyzerScene,
         Read: SubGhzReadScene,
         menu: function(sm) {
-            var m = new SubMenuScene(sm, 'Sub-GHz', ['Read', 'Frequency analyzer'], {
+            var m = new SubMenuScene(sm, 'Sub-GHz', ['Read', 'Frequency analyzer', 'Waterfall 433 MHz', 'Alerts'], {
                 'Read':               function() { return new SubGhzReadScene(sm, 433.92); },
+                'Waterfall 433 MHz':  function() { return new SubGhzWaterfallScene(sm); },
+                'Alerts':             function() { return new SubGhzAlertsScene(sm); },
                 'Frequency analyzer': function() { return new SubGhzAnalyzerScene(sm); }
             });
             m.items.forEach(function(item) { item.icon = ICON; });
