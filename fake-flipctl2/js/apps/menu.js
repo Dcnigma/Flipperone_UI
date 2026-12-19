@@ -311,6 +311,9 @@ var MenuScene = (function() {
             'Spectrum':        { factory:      ConnectDeviceScene.before('wispy', function(sm) { return new SpectrumScene(sm); }),
                                  icon:         Icons.testing,
                                  iconAnimated: null },
+            'Sub-GHz':         { factory:      function(sm) { return SubGhzScene.menu(sm); },
+                                 icon:         SubGhzScene.ICON,
+                                 iconAnimated: null },
             'Wardriving':      { factory:      ConnectDeviceScene.before('gps', function(sm) { return new WardriveScene(sm); }),
                                  icon:         WardriveScene.ICON,
                                  iconAnimated: null },
@@ -366,7 +369,7 @@ var MenuScene = (function() {
                                      ? Icons.media : null,
                                  iconAnimated: null }
         };
-        var order = ['Internet radio', 'Spectrum', 'Wardriving', 'Satellites', 'Nmap', 'Network traffic', 'Network bridge', 'Wi-Fi monitor', 'Bluetooth', 'Flipper remote', 'Wall of Flippers', 'Camera', 'Voice recorder', 'Walkie Talkie', 'TV Media Box', 'Serial terminal', 'Marauder'];
+        var order = ['Internet radio', 'Spectrum', 'Sub-GHz', 'Wardriving', 'Satellites', 'Nmap', 'Network traffic', 'Network bridge', 'Wi-Fi monitor', 'Bluetooth', 'Flipper remote', 'Wall of Flippers', 'Camera', 'Voice recorder', 'Walkie Talkie', 'TV Media Box', 'Serial terminal', 'Marauder'];
         // With the TV Media Box target active, that app lives in the
         // main menu's first slot — drop it from Apps to avoid showing
         // it twice.
@@ -377,7 +380,7 @@ var MenuScene = (function() {
         // Grouped, so the list stays short. Every app is in one group.
         var GROUPS = [
             ['Network',  ['Nmap', 'Network traffic', 'Network bridge']],
-            ['Wireless', ['Wi-Fi monitor', 'Bluetooth', 'Marauder', 'Spectrum', 'Wall of Flippers', 'Flipper remote']],
+            ['Wireless', ['Sub-GHz', 'Wi-Fi monitor', 'Bluetooth', 'Marauder', 'Spectrum', 'Wall of Flippers', 'Flipper remote']],
             ['GPS',      ['Wardriving', 'Satellites']],
             ['Media',    ['Internet radio', 'Camera', 'Voice recorder', 'Walkie Talkie', 'TV Media Box']],
             ['Tools',    ['Serial terminal']]

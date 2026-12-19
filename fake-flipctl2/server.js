@@ -3722,6 +3722,78 @@ function stopSpectrum() {
     if (child) child.kill('SIGTERM');
 }
 
+// ── Sub-GHz (CC1101 on SPI) ──────────────────────────────────────
+// subghz_ctl.py talks to the chip and only receives. One run at a time
+// (one chip): analyzer, or read on one frequency. It runs while a client
+// listens; each of its JSON lines goes out as an SSE "data:" line.
+var SUBGHZ_CTL     = path.join(__dirname, 'subghz_ctl.py');
+var subghzClients  = new Set();
+var subghzChild    = null;
+var subghzArgs     = null;
+
+function subghzSend(text) {
+    subghzClients.forEach(function(res) { res.write(text); });
+}
+// A received burst as a Flipper Zero .sub file (RAW: microseconds, on
+// positive, off negative) in <media>/subghz, which the Files app shows.
+var SUBGHZ_DIR = process.env.SUBGHZ_DIR || path.join(MEDIA_BASE, 'subghz');
+function saveSubghz(data) {
+    var mhz = Number(data && data.mhz), raw = data && data.raw;
+    if (!(mhz >= 300 && mhz <= 928) || !Array.isArray(raw) || raw.length < 16 || raw.length > 20000
+        || !raw.every(function(v) { return Number.isInteger(v) && v !== 0 && Math.abs(v) < 10000000; })) {
+        return { success: false, error: 'Nothing to save' };
+    }
+    var d = new Date(), p = function(n) { return ('0' + n).slice(-2); };
+    var model = String(data.model || 'Signal').replace(/[^A-Za-z0-9-]+/g, '_').slice(0, 24) || 'Signal';
+    var stem = model + '_' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate())
+             + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
+    var lines = ['Filetype: Flipper SubGhz RAW File', 'Version: 1',
+                 'Frequency: ' + Math.round(mhz * 1e6),
+                 'Preset: FuriHalSubGhzPresetOok650Async', 'Protocol: RAW'];
+    for (var i = 0; i < raw.length; i += 512) lines.push('RAW_Data: ' + raw.slice(i, i + 512).join(' '));
+    try {
+        fs.mkdirSync(SUBGHZ_DIR, { recursive: true });
+        var name = stem + '.sub';
+        for (var k = 2; fs.existsSync(path.join(SUBGHZ_DIR, name)); k++) name = stem + '-' + k + '.sub';
+        fs.writeFileSync(path.join(SUBGHZ_DIR, name), lines.join('\n') + '\n');
+        // The server runs as root; let the desktop user own the files.
+        try {
+            var own = fs.statSync('/home/' + MEDIA_USER);
+            fs.chownSync(SUBGHZ_DIR, own.uid, own.gid);
+            fs.chownSync(path.join(SUBGHZ_DIR, name), own.uid, own.gid);
+        } catch (e) {}
+        return { success: true, name: name };
+    } catch (e) { return { success: false, error: e.message }; }
+}
+function stopSubghz() {
+    var child = subghzChild;
+    subghzChild = null;
+    subghzArgs = null;
+    if (child) child.kill('SIGTERM');
+}
+function startSubghz(args) {
+    if (subghzChild && subghzArgs === args.join(' ')) return;
+    stopSubghz();
+    var child = spawn('python3', ['-u', SUBGHZ_CTL].concat(args), { stdio: ['ignore', 'pipe', 'pipe'] });
+    var rest = '';
+    subghzChild = child;
+    subghzArgs = args.join(' ');
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', function(chunk) {
+        var lines = (rest + chunk).split('\n');
+        rest = lines.pop();
+        lines.forEach(function(line) { if (line.trim()) subghzSend('data: ' + line.trim() + '\n\n'); });
+    });
+    child.stderr.on('data', function(d) { console.log('[subghz] ' + String(d).trim().slice(0, 300)); });
+    function ended() {
+        if (subghzChild !== child) return;
+        subghzChild = null;
+        subghzArgs = null;
+    }
+    child.on('exit', ended);
+    child.on('error', ended);
+}
+
 var wardrive = require('./wardrive')({
     dir: process.env.WARDRIVE_DIR || path.join(MEDIA_BASE, 'wardrive'),
     owner: MEDIA_USER, gpsdPort: process.env.GPSD_PORT
@@ -6121,6 +6193,36 @@ var server = http.createServer(function(req, res) {
             if (!spectrumClients.size) stopSpectrum();
         });
         startSpectrum();
+        return;
+    }
+    // ── /api/subghz/save { mhz, raw, model } → { success, name } ──
+    if (req.url === '/api/subghz/save' && req.method === 'POST') {
+        readJsonBody(req, function(err, data) {
+            var r = saveSubghz(data);
+            res.writeHead(r.success ? 200 : 400, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify(r));
+        });
+        return;
+    }
+    // ── /api/subghz/stream?mode=analyzer | ?mode=read&mhz=433.92 ──
+    if (req.url.split('?')[0] === '/api/subghz/stream' && req.method === 'GET') {
+        var sq = new URL(req.url, 'http://x').searchParams;
+        var smhz = parseFloat(sq.get('mhz'));
+        var sargs = sq.get('mode') === 'read'
+            ? ['read', String(smhz >= 300 && smhz <= 928 ? smhz : 433.92)]
+            : ['analyzer'];
+        res.writeHead(200, {
+            'Content-Type': 'text/event-stream',
+            'Cache-Control': 'no-cache',
+            'Connection': 'keep-alive'
+        });
+        res.write('\n');
+        subghzClients.add(res);
+        req.on('close', function() {
+            subghzClients.delete(res);
+            if (!subghzClients.size) stopSubghz();
+        });
+        startSubghz(sargs);
         return;
     }
     // ── /api/wardrive ───────────────────────────────────────────
