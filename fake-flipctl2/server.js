@@ -25,8 +25,21 @@ function systemStats() {
         if (m) avail = Number(m[1]) * 1024;
     } catch (e) {}
     var total = os.totalmem(), free = avail === null ? os.freemem() : avail;
-    return { load: load, mem: Math.round(100 * (total - free) / total), uptime: Math.round(os.uptime()) };
+    // Network: bytes per second in + out over all interfaces but lo, since the last call.
+    var net = null;
+    try {
+        var bytes = 0;
+        fs.readFileSync('/proc/net/dev', 'utf8').split('\n').slice(2).forEach(function(line) {
+            var m = /^\s*([^:]+):\s*(\d+)(?:\s+\d+){7}\s+(\d+)/.exec(line);
+            if (m && m[1] !== 'lo') bytes += Number(m[2]) + Number(m[3]);
+        });
+        var nowMs = Date.now();
+        if (lastNet && nowMs > lastNet.at && bytes >= lastNet.bytes) net = Math.round((bytes - lastNet.bytes) * 1000 / (nowMs - lastNet.at));
+        lastNet = { bytes: bytes, at: nowMs };
+    } catch (e) {}
+    return { load: load, mem: Math.round(100 * (total - free) / total), uptime: Math.round(os.uptime()), net: net };
 }
+var lastNet = null;
 var path = require('path');
 var crypto = require('crypto');
 var util = require('util');

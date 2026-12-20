@@ -13,8 +13,10 @@ Flipper One UI or the Kali desktop.
 
 | | |
 |:-:|:-:|
-| ![Home screen](docs/screenshots/home.png) | ![The dolphin reports](docs/screenshots/dolphin.png) |
-| Home screen: the dolphin in a glass jar | Tap the jar: the dolphin says how the Pi is doing |
+| ![Home screen](docs/screenshots/home.png) | ![Home screen, jar view](docs/screenshots/home_jar.png) |
+| Home screen: the dolphin swimming in a glass tube | Left/right: the dolphin in a glass jar |
+| ![The dolphin reports](docs/screenshots/dolphin.png) | |
+| Tap the dolphin: it says how the Pi is doing | |
 | ![Main menu](docs/screenshots/menu.png) | ![Boot menu](docs/screenshots/boot_menu.png) |
 | Main menu | Boot menu: Kali desktop, Flipper One UI, Router and the other systems |
 | ![Apps](docs/screenshots/apps.png) | ![Wireless apps](docs/screenshots/wireless.png) |
@@ -140,11 +142,14 @@ at the bridge, a missing Wi-Fi country for the router). Settings > Dolphin
 turns tips on or off and shows them again. Pictures: `js/dolphin_sprites.js`,
 made from Figma exports by `fake-flipctl2/dolphin-to-js.py`.
 
-**Home screen** - the Figma "Linux home screen idea": clock and date, name and
-address, memory (or battery temperature), CPU load, power and CPU temperature,
-with lines to the dolphin floating in a glass jar. Tap the jar and the dolphin
-says how the device is doing. Left/right switches to the network view (every
-link with its IPv4 and IPv6). Numbers from `/api/system/stats`; the jar is cut
+**Home screen** - the Figma "Linux home screen idea" v04.3: an animated dolphin
+swimming in a glass tube (own drawings in `assets/home`, amber at twice the
+screen grid), a tall clock, day and date, address and interface, and six
+readings: memory (or battery temperature), CPU temperature, load, power, network
+speed and uptime. Tap the tube and the dolphin says how the device is doing.
+Left/right switches to the older jar view (v002: the dolphin floating in a glass
+jar with lines to the readings) and to the network view (every link with its
+IPv4 and IPv6). Numbers from `/api/system/stats`; the jar is cut
 from the Figma mockup by `fake-flipctl2/jar-to-js.py` into `js/jar_sprites.js`.
 
 **Files** - two panes for copying and moving, rename, delete, new folder, a

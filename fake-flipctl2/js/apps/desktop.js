@@ -1,4 +1,5 @@
 var DesktopScene = (function() {
+    var VIEWS = ['tube', 'jar', 'network'];   // home views, left/right cycles
     var BATTERY_TEMP_POLL_MS = 5000;
     // Display name — picked up by main.js → getSceneName so the App
     // Switcher's title bar shows "Desktop" when Tab is pressed here.
@@ -40,7 +41,9 @@ var DesktopScene = (function() {
         // Home view: 'jar' (the Figma "Linux home screen idea": clock and
         // the dolphin in a glass jar) or 'network' (the cards below).
         // Left/right switches; the choice is kept.
-        this.view = localStorage.getItem('home.view') === 'network' ? 'network' : 'jar';
+        // Home views: tube (the Figma linux_desktop_v04.3, default), jar (v002), network.
+        var saved = localStorage.getItem('home.view2');
+        this.view = VIEWS.indexOf(saved) >= 0 ? saved : 'tube';
         // From /api/system/stats: CPU busy %, memory in use %, uptime in s.
         this.load = null;
         this.mem = null;
@@ -170,10 +173,12 @@ var DesktopScene = (function() {
             self.load = typeof d.load === 'number' ? d.load : null;
             self.mem = typeof d.mem === 'number' ? d.mem : null;
             self.uptime = typeof d.uptime === 'number' ? d.uptime : null;
-            if (self.view === 'jar' && window.requestRender) window.requestRender();
+            self.net = typeof d.net === 'number' ? d.net : null;
+            if (self.view !== 'network' && window.requestRender) window.requestRender();
         }).catch(function() {});
         fetch('/api/passport', { cache: 'no-store' }).then(function(r) { return r.json(); }).then(function(d) {
             self.mood = typeof d.mood === 'number' ? d.mood : null;
+            self.dolphinName = d.name || null;
         }).catch(function() {});
     };
 
@@ -293,6 +298,10 @@ var DesktopScene = (function() {
             self._bob++;
             if (window.requestRender) window.requestRender();
         }, 450);
+        // The tube: the dolphin's animation, 270 ms a frame (its GIF: 180).
+        this._tubeTimer = setInterval(function() {
+            if (self.view === 'tube' && window.requestRender) window.requestRender();
+        }, TUBE.ms);
     };
     DesktopScene.prototype.exit = function() {
         if (this._tempTimer !== null) {
@@ -303,6 +312,7 @@ var DesktopScene = (function() {
             clearInterval(this._animTimer);
             this._animTimer = null;
         }
+        clearInterval(this._tubeTimer);
     };
 
     DesktopScene.prototype._onMenu = function() {
@@ -343,8 +353,9 @@ var DesktopScene = (function() {
             return;
         }
         if (action === 'left' || action === 'right') {
-            this.view = this.view === 'jar' ? 'network' : 'jar';
-            localStorage.setItem('home.view', this.view);
+            var i = VIEWS.indexOf(this.view) + (action === 'right' ? 1 : -1);
+            this.view = VIEWS[(i + VIEWS.length) % VIEWS.length];
+            localStorage.setItem('home.view2', this.view);
             if (window.requestRender) window.requestRender();
             return;
         }
@@ -444,6 +455,11 @@ var DesktopScene = (function() {
     // A tap on the jar: the dolphin tells how the device is doing.
     // Anything else falls through to OK (the menu).
     DesktopScene.prototype.handleTap = function(x, y) {
+        if (this.view === 'tube' && typeof Dolphin !== 'undefined') {
+            if (x < TUBE.x || x >= TUBE.x + TUBE.w || y < TUBE.y || y >= TUBE.y + TUBE.h) return false;
+            Dolphin.say(this.sceneManager, [this._report()]);
+            return true;
+        }
         if (this.view !== 'jar' || typeof Dolphin === 'undefined' || typeof JarSprites === 'undefined') return false;
         var J = JarSprites.jar;
         if (x < J.x || x >= J.x + J.w || y < J.y || y >= J.y + J.h) return false;
@@ -470,6 +486,13 @@ var DesktopScene = (function() {
     };
 
     DesktopScene.prototype.render = function(canvas) {
+        if (this.view === 'tube') {
+            this._renderTube(canvas);
+            this.menuBtn.render(canvas);
+            var tbt = this._targetBtn();
+            if (tbt) tbt.render(canvas);
+            return;
+        }
         if (this.view === 'jar' && typeof JarSprites !== 'undefined') {
             this._renderJar(canvas);
             this.menuBtn.render(canvas);
@@ -643,6 +666,25 @@ var DesktopScene = (function() {
         for (var i = 0; i < text.length; i++) w += (text[i] === ':' ? 2 : 10) + (i ? 2 : 0);
         return w;
     }
+    // The same digits, each font pixel sx wide and sy high (the tall clock).
+    function drawBigScaled(canvas, text, x, y, sx, sy, color) {
+        for (var i = 0; i < text.length; i++) {
+            if (i) x += sx;
+            if (text[i] === ':') {
+                canvas.drawRect(x, y + 2 * sy, sx, sy, color);
+                canvas.drawRect(x, y + 4 * sy, sx, sy, color);
+                x += sx;
+                continue;
+            }
+            var g = DIGITS[text[i]];
+            for (var row = 0; row < 7; row++) {
+                for (var col = 0; col < 5; col++) {
+                    if (g[row] & (16 >> col)) canvas.drawRect(x + col * sx, y + row * sy, sx, sy, color);
+                }
+            }
+            x += 5 * sx;
+        }
+    }
     function drawBig(canvas, text, x, y, color) {
         for (var i = 0; i < text.length; i++) {
             if (i) x += 2;
@@ -698,6 +740,110 @@ var DesktopScene = (function() {
         canvas.drawRect(x, y + 13, 7, 4, '#6D6D6D');
         for (var i = 2; i < 11; i += 2) canvas.drawRect(x + 7, y + i, 2, 1, '#6D6D6D');
     }
+
+    // ── The tube home screen (Figma linux_desktop_v04.3) ─────────────
+    // The tube and the dolphin are pictures at twice the screen's pixel
+    // grid (assets/home, made from the user's own drawings): drawn at
+    // half size they keep their detail on the 1024x600 panel. Layers:
+    // the dolphin, a faint glass sheen, then the tube (clear glass).
+    var TUBE = { x: 3, y: 14, w: 67, h: 124.5, ms: 270, frames: 8, fw: 77, fh: 104 };
+    var tubeArt = {};
+    ['tube', 'tube_glass', 'dolphin_sheet'].forEach(function(n) {
+        var im = new Image();
+        im.onload = function() { tubeArt[n] = im; if (window.requestRender) window.requestRender(); };
+        im.src = 'assets/home/' + n + '.png';
+    });
+    // Small 7 px pictures for the six readings.
+    var MINI = {
+        battery: Icons.fromRows(['.###.', '#####', '#...#', '#####', '#####', '#####', '#####']),
+        memory:  Icons.fromRows(['#.#.#.#', '#######', '#.....#', '#.###.#', '#.....#', '#######', '#.#.#.#']),
+        thermo:  Icons.fromRows(['.#...', '.#.#.', '.#...', '.#.#.', '###..', '###..', '.#...']),
+        chip:    Icons.fromRows(['.#.#.#.', '#######', '.#####.', '##...##', '.#####.', '#######', '.#.#.#.']),
+        bolt:    Icons.fromRows(['...##', '..##.', '.##..', '#####', '..##.', '.##..', '##...']),
+        net:     Icons.fromRows(['#......', '.#.....', '..#..#.', '...#.#.', '....##.', '..####.', '.......']),
+        clock:   Icons.fromRows(['.#####.', '#..#..#', '#..#..#', '#..##.#', '#.....#', '#.....#', '.#####.'])
+    };
+    function rate(b) {
+        if (b === null || b === undefined) return '--';
+        return b < 1000 ? b + ' B/s' : b < 1e6 ? (b / 1e3).toFixed(b < 1e4 ? 1 : 0) + ' KB/s' : (b / 1e6).toFixed(1) + ' MB/s';
+    }
+    function upText(s) {
+        if (s === null || s === undefined) return '--';
+        var d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+        return d ? d + 'd ' + h + 'h' : h ? h + 'h ' + m + 'm' : m + ' min';
+    }
+    function dotted(canvas, x, y, len, vertical, color) {
+        for (var i = 0; i < len; i += 2) canvas.drawRect(vertical ? x : x + i, vertical ? y + i : y, 1, 1, color);
+    }
+
+    DesktopScene.prototype._renderTube = function(canvas) {
+        var F = HaxrcorpFont16, ctx = canvas.ctx, GREY = '#6D6D6D', DOTS = '#9a5a10';
+        canvas.clear('#ffab3d');
+        UI.drawStatusBar(canvas, '');
+
+        // The tube: dolphin (bobbing, sad: low), glass sheen, tube.
+        ctx.imageSmoothingEnabled = false;
+        var t = Date.now(), f = Math.floor(t / TUBE.ms) % TUBE.frames;
+        var bob = Math.round(Math.sin(t / 700) * 2);
+        if (this.mood !== null && this.mood < 10) bob = 6;
+        if (tubeArt.dolphin_sheet) {
+            ctx.drawImage(tubeArt.dolphin_sheet, f * TUBE.fw, 0, TUBE.fw, TUBE.fh,
+                TUBE.x + 15, TUBE.y + 34 + bob, TUBE.fw / 2, TUBE.fh / 2);
+        }
+        if (tubeArt.tube_glass) ctx.drawImage(tubeArt.tube_glass, TUBE.x, TUBE.y, TUBE.w, TUBE.h);
+        if (tubeArt.tube) ctx.drawImage(tubeArt.tube, TUBE.x, TUBE.y, TUBE.w, TUBE.h);
+
+        // Clock (tall digits), day and date, address and its interface.
+        var now = new Date();
+        var time = ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2);
+        drawBigScaled(canvas, time, 74, 17, 3, 4, '#000');
+        F.draw(ctx, DAYS[now.getDay()], 153, 18, '#000');
+        F.draw(ctx, MONTHS[now.getMonth()] + ' ' + now.getDate(), 153, 29, GREY);
+        var link = this.ethList.concat(this.wifi ? [this.wifi] : []).filter(function(l) { return l.ip4; })[0];
+        var ip = link ? link.ip4 : 'offline', dev = link ? link.name.toLowerCase() : '';
+        F.draw(ctx, ip, 253 - F.textWidth(ip), 18, link ? '#000' : GREY);
+        if (dev) F.draw(ctx, dev, 253 - F.textWidth(dev), 33, GREY);
+        canvas.drawRect(74, 49, 180, 1, '#000');
+
+        // Six readings in two rows of three, dotted lines between them.
+        var mem = this.batteryTempC === null;
+        var pw = this.powerWatts !== null ? this.powerWatts.toFixed(2) + ' W'
+               : ({ ok: '5V OK', low: '5V low!', usb: 'USB over!' })[this.powerState] || '--';
+        var cells = [
+            [mem ? 'Memory' : 'Temp', mem ? MINI.memory : MINI.battery,
+             mem ? (this.mem === null ? '--' : this.mem + '%') : this.batteryTempC.toFixed(1) + ' C'],
+            ['CPU', MINI.thermo, this.cpuTempC === null ? '--' : this.cpuTempC.toFixed(1) + ' C'],
+            ['Load', MINI.chip, this.load === null ? '--' : this.load + '%'],
+            ['Power', MINI.bolt, pw],
+            ['Network', MINI.net, rate(this.net)],
+            ['Uptime', MINI.clock, upText(this.uptime)]
+        ];
+        var COLS = [74, 135, 198], ROWS = [55, 88];
+        cells.forEach(function(c, i) {
+            var x = COLS[i % 3], y = ROWS[Math.floor(i / 3)];
+            F.draw(ctx, c[0], x, y, GREY);
+            canvas.drawSprite(c[1], x, y + 14, '#000');
+            var v = c[2], vx = x + 9;
+            // "47.4 C": the C with a small degree sign.
+            if (/ C$/.test(v)) {
+                var num = v.slice(0, -2);
+                F.draw(ctx, num, vx, y + 12, '#000');
+                var dx = vx + F.textWidth(num) + 1;
+                canvas.drawSprite(Icons.degree_symbol, dx, y + 14, '#000');
+                F.draw(ctx, 'C', dx + Icons.degree_symbol.w + 1, y + 12, '#000');
+            } else {
+                F.draw(ctx, v, vx, y + 12, '#000');
+            }
+        });
+        dotted(canvas, 74, 85, 180, false, DOTS);
+        dotted(canvas, 74, 118, 180, false, DOTS);
+        dotted(canvas, 130, 54, 62, true, DOTS);
+        dotted(canvas, 193, 54, 62, true, DOTS);
+
+        // The dolphin's name and the computer's, between the buttons.
+        var name = [this.dolphinName, (this.hostnameRaw || '').split('-')[0]].filter(Boolean).join('  ');
+        if (name) F.draw(ctx, name, 204 - F.textWidth(name), 120, '#000');
+    };
 
     var DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
