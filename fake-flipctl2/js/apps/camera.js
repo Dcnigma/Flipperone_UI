@@ -279,11 +279,11 @@ var CameraScene = (function() {
         }
         UI.drawStatusBar(canvas, '');
 
+        // The title bar over the top of the picture; in Photos which one.
         var photos = this._mode === 'photos';
-        if (photos && this._photos.length) {
-            label(canvas, (this._index + 1) + '/' + this._photos.length + '  '
-                + this._photos[this._index].replace(/^photo_|\.jpg$/g, '').replace('_', ' '), 4, VIEW_Y + 3);
-        }
+        UI.drawAppTitle(canvas, CAMERA_ICON, photos ? 'Photos' : 'Camera', photos && this._photos.length
+            ? (this._index + 1) + '/' + this._photos.length + '  ' + this._photos[this._index].replace(/^photo_|\.jpg$/g, '').replace('_', ' ')
+            : '');
         if (this._note) centred(canvas, this._note, 110);
         if (this._confirm) centred(canvas, 'Delete this photo?  OK = yes', 64);
 

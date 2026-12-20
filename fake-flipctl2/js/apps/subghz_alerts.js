@@ -9,7 +9,7 @@
  * Up/down picks a file, OK watches it or stops, Clear empties the history.
  */
 var SubGhzAlertsScene = (function() {
-    var POLL_MS = 2000, BG = '#ffab3d', ROW_H = 13, LIST_Y = 27, ROWS = 7;
+    var POLL_MS = 2000, BG = '#ffab3d', ROW_H = 13, LIST_Y = 44, ROWS = 6;
 
     function repaint() { if (window.requestRender) window.requestRender(); }
 
@@ -109,20 +109,21 @@ var SubGhzAlertsScene = (function() {
 
         canvas.clear(BG);
         UI.drawStatusBar(canvas, '');
-        if (this._error || !s) { centred(this._error || 'Starting...', 62); return; }
+        UI.drawAppTitle(canvas, SubGhzScene.ICON, 'Alerts', s && !this._error ? s.files.filter(function(f) { return f.watched; }).length + ' watched' : '');
+        if (this._error || !s) { centred(this._error || 'Starting...', 70); return; }
 
         var watched = s.files.filter(function(f) { return f.watched; }).length;
         var status = !watched ? 'Pick signals to watch for'
                    : s.error ? s.error
                    : s.paused ? 'Paused: Sub-GHz has the module'
-                   : s.listening ? 'Watching ' + watched + (s.listenMhz.length > 1 ? ', hopping ' : ' on ')
+                   : s.listening ? (s.listenMhz.length > 1 ? 'Hopping between ' : 'Listening on ')
                      + s.listenMhz.map(function(m) { return +(+m).toFixed(2); }).join(' + ') + ' MHz'
                    : 'Starting the receiver...';
-        text(status, 4, 12);
+        text(status, 4, 30);
 
         if (!s.files.length) {
-            centred('No saved signals yet', 56);
-            centred('Save one in Sub-GHz > Read first', 70);
+            centred('No saved signals yet', 64);
+            centred('Save one in Sub-GHz > Read first', 78);
         }
         var first = Math.max(0, this._sel - ROWS + 1), now = Date.now();
         s.files.slice(first, first + ROWS).forEach(function(f, k) {

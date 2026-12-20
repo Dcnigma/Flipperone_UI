@@ -13,10 +13,10 @@
 var SubGhzWaterfallScene = (function() {
     var N = 73, START = 433.020, STEP = 0.025, COL_W = 3;
     var PLOT_W = N * COL_W, PLOT_X = Math.floor((256 - PLOT_W) / 2);
-    var READ_Y = 13;
-    var SPEC_Y = 27, SPEC_H = 44, SPEC_BASE = SPEC_Y + SPEC_H;
+    var READ_Y = 30;
+    var SPEC_Y = 43, SPEC_H = 34, SPEC_BASE = SPEC_Y + SPEC_H;
     var RULER_Y = SPEC_BASE + 1;
-    var FALL_Y = 85, FALL_H = 44;
+    var FALL_Y = 91, FALL_H = 38;
     var RANGE_DB = 30;          // floor .. floor + 30 dB fills a bar
     var DECAY = 0.06;           // how fast a bar sinks (share of its height per sweep)
     var STALE_MS = 3000;
@@ -129,14 +129,16 @@ var SubGhzWaterfallScene = (function() {
 
         var live = this._bar && (this._holdBtn.toggled || Date.now() - this._lastAt < STALE_MS);
         if (this._message || !live) {
+            UI.drawAppTitle(canvas, SubGhzScene.ICON, 'Waterfall 433 MHz');
             var msg = this._message || (this._bar ? 'No data from the CC1101' : 'Starting...');
-            F.draw(ctx, msg, Math.floor((canvas.w - F.textWidth(msg)) / 2), 62, '#000');
+            F.draw(ctx, msg, Math.floor((canvas.w - F.textWidth(msg)) / 2), 70, '#000');
             return;
         }
 
+        UI.drawAppTitle(canvas, SubGhzScene.ICON, 'Waterfall 433 MHz', this._holdBtn.toggled ? 'HOLD' : '');
         var head = mhzOf(this._cursor).toFixed(3) + ' MHz  ' + Math.round(this._rssi[this._cursor]) + ' dBm';
         F.draw(ctx, head, PLOT_X, READ_Y, '#000');
-        var fl = (this._holdBtn.toggled ? 'HOLD  ' : '') + 'floor ' + Math.round(this._floor);
+        var fl = 'floor ' + Math.round(this._floor);
         F.draw(ctx, fl, PLOT_X + PLOT_W - F.textWidth(fl), READ_Y, '#000');
 
         for (i = 0; i < N; i++) {

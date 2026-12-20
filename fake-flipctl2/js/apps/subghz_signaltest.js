@@ -15,7 +15,7 @@
 var SubGhzSignalTestScene = (function() {
     var BG = '#ffab3d', SPAN_MS = 60000;
     var FREQS = [315.00, 433.42, 433.92, 434.42];
-    var GRAPH_X = 4, GRAPH_Y = 64, GRAPH_W = 248, GRAPH_H = 44;
+    var GRAPH_X = 4, GRAPH_Y = 70, GRAPH_W = 248, GRAPH_H = 54;
     var LO_DBM = -100, HI_DBM = -10;
 
     function repaint() { if (window.requestRender) window.requestRender(); }
@@ -101,21 +101,23 @@ var SubGhzSignalTestScene = (function() {
 
         canvas.clear(BG);
         UI.drawStatusBar(canvas, '');
+        UI.drawAppTitle(canvas, SubGhzScene.ICON, 'Signal test',
+            this._mode === 'send' ? 'sending' : this._message ? '' : '< ' + this._mhz.toFixed(2) + ' MHz >');
         if (this._message) {
-            centred(this._message, 62);
+            centred(this._message, 70);
             this._modeBtn.render(canvas);
             return;
         }
 
         if (this._mode === 'send') {
-            text('Sending a test signal every 2 s', 4, 12);
-            B.draw(ctx, 'Key F1A0' + (this._lastKey ? this._lastKey.slice(4) : '--'), 4, 30, '#000');
-            right(this._sent + ' sent', 252, 32);
+            text('Sending a test signal every 2 s', 4, 30);
+            B.draw(ctx, 'Key F1A0' + (this._lastKey ? this._lastKey.slice(4) : '--'), 4, 44, '#000');
+            right(this._sent + ' sent', 252, 46);
             var t = ['On your Flipper Zero: Sub-GHz > Read,',
                      '433.92 MHz AM650. It shows Princeton',
                      'F1A0nn and how strong. A skipped nn is',
                      'one it missed. About 3 mW, 433.92 MHz.'];
-            t.forEach(function(l, i) { text(l, 4, 50 + i * 13, i === 3 ? '#613708' : '#000'); });
+            t.forEach(function(l, i) { text(l, 4, 62 + i * 13, i === 3 ? '#613708' : '#000'); });
             this._modeBtn.render(canvas);
             this._resetBtn.render(canvas);
             return;
@@ -124,20 +126,19 @@ var SubGhzSignalTestScene = (function() {
         // Receive: the last burst big, with a bar; numbers on the right.
         var recent = this._bursts.filter(function(b) { return now - b.at < SPAN_MS; });
         var last = this._bursts[this._bursts.length - 1];
-        text('< ' + this._mhz.toFixed(2) + ' MHz >', 4, 12);
-        right('floor ' + (this._floor === null ? '--' : Math.round(this._floor)) + ' dBm', 252, 12);
+        var floor = 'floor ' + (this._floor === null ? '--' : Math.round(this._floor));
         var big = last && now - last.at < 5000 ? Math.round(last.rssi) + ' dBm' : (last ? 'quiet' : 'waiting');
-        B.draw(ctx, big, 4, 30, '#000');
+        B.draw(ctx, big, 4, 36, '#000');
         if (recent.length) {
             var rs = recent.map(function(b) { return b.rssi; });
-            right('best ' + Math.round(Math.max.apply(null, rs)) + '  worst ' + Math.round(Math.min.apply(null, rs)), 252, 27);
-            right(recent.length + ' in 60 s', 252, 39);
+            right('best ' + Math.round(Math.max.apply(null, rs)) + '  worst ' + Math.round(Math.min.apply(null, rs)), 252, 30);
+            right(recent.length + ' in 60 s  ' + floor, 252, 42);
         } else {
-            right('send on repeat, walk', 252, 27);
-            right('around with it', 252, 39);
+            right('send on repeat, walk around', 252, 30);
+            right(floor, 252, 42);
         }
-        canvas.drawRoundFrame(4, 53, 248, 7, 2, '#000');
-        if (last && now - last.at < 5000) canvas.drawRect(6, 55, Math.round(244 * frac(last.rssi)), 3, '#000');
+        canvas.drawRoundFrame(4, 57, 248, 7, 2, '#000');
+        if (last && now - last.at < 5000) canvas.drawRect(6, 59, Math.round(244 * frac(last.rssi)), 3, '#000');
 
         // 60 s graph: a dot per burst, the floor as a dotted line.
         canvas.drawRoundFrame(GRAPH_X - 2, GRAPH_Y - 2, GRAPH_W + 4, GRAPH_H + 4, 2, '#000');

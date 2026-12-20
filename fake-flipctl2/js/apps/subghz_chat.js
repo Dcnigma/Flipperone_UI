@@ -16,7 +16,7 @@
  */
 var SubGhzChatScene = (function() {
     var BG = '#ffab3d', LIGHT = '#ffd08f', BROWN = '#824704', RED = '#9c1c00';
-    var AREA_TOP = 26, AREA_BOTTOM = 128, LINE = 11, GAP = 4;    // the buttons start at 130
+    var AREA_TOP = 30, AREA_BOTTOM = 128, LINE = 11, GAP = 4;    // the buttons start at 130
     var TEXT_W = 150, MAX_MSGS = 100, WAVE_MS = 1500;
     var FREQS = [433.42, 433.92, 434.42];
     var ME = 'FlipperOne';
@@ -158,13 +158,12 @@ var SubGhzChatScene = (function() {
         canvas.drawVLine(x + 5, y + 3, 8, '#000');
         canvas.drawRect(x + 4, y + 2, 3, 2, '#000');
         canvas.drawHLine(x + 3, y + 11, 5, '#000');
-        if (!waves) return;
-        var step = Math.floor(Date.now() / 150) % 3;
+        // Quiet: the waves faint; a message coming in: black, one by one.
+        var step = waves ? Math.floor(Date.now() / 150) % 3 : -1;
         [[2, 1], [0, 2]].forEach(function(w, k) {
-            if (k > step) return;
-            var d = w[0], h = 2 + k * 2;
-            canvas.drawVLine(x + 2 - k * 2, y + 1 + d, h + 1, '#000');
-            canvas.drawVLine(x + 8 + k * 2, y + 1 + d, h + 1, '#000');
+            var d = w[0], h = 2 + k * 2, c = k <= step ? '#000' : '#8c8c8c';
+            canvas.drawVLine(x + 2 - k * 2, y + 1 + d, h + 1, c);
+            canvas.drawVLine(x + 8 + k * 2, y + 1 + d, h + 1, c);
         });
     }
 
@@ -189,22 +188,18 @@ var SubGhzChatScene = (function() {
 
         canvas.clear(BG);
         UI.drawStatusBar(canvas, '');
-        if (this._message) { centred(this._message, 62); return; }
-
-        // Header: antenna, frequency, who is here.
+        // Title: the antenna (waves when a message comes in), frequency, who is here.
         var waving = now - this._rxAt < WAVE_MS;
-        antenna(canvas, 3, 12, waving);
-        text(this._mhz.toFixed(2) + ' MHz', 16, 12);
-        var with_ = this._people.length ? 'with ' + this._people.join(', ') : 'waiting for Flippers...';
-        while (f.textWidth(with_) > 150 && with_.length > 8) with_ = with_.slice(0, -4) + '...';
-        text(with_, 252 - f.textWidth(with_), 12, this._people.length ? '#000' : BROWN);
-        canvas.drawHLine(2, 25, 252, BROWN);
+        var with_ = this._message ? '' : this._people.length ? 'with ' + this._people.join(', ') : 'waiting...';
+        while (f.textWidth(with_) > 120 && with_.length > 8) with_ = with_.slice(0, -4) + '...';
+        UI.drawAppTitle(canvas, function(x, y) { antenna(canvas, x + 1, y, waving); }, 'Chat ' + this._mhz.toFixed(2), with_);
+        if (this._message) { centred(this._message, 70); return; }
 
         if (!this._msgs.length) {
-            centred('On your Flipper Zero\'s command line:', 46, BROWN);
-            canvas.drawRoundRect(38, 60, 180, 15, 3, '#000');
-            centred('subghz chat ' + Math.round(this._mhz * 1e6) + ' 0', 61, BG);
-            centred('Then Write to say hello', 84, BROWN);
+            centred('On your Flipper Zero\'s command line:', 50, BROWN);
+            canvas.drawRoundRect(38, 64, 180, 15, 3, '#000');
+            centred('subghz chat ' + Math.round(this._mhz * 1e6) + ' 0', 65, BG);
+            centred('Then Write to say hello', 88, BROWN);
             this._writeBtn.render(canvas);
             if (waving) setTimeout(repaint, 150);
             return;

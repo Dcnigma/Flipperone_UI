@@ -10,7 +10,7 @@
  * walk around with. Up/down scroll the conversation.
  */
 var Nrf24LinkScene = (function() {
-    var BG = '#ffab3d', ROW_H = 12, LIST_Y = 26, ROWS = 7, MAX_MSGS = 200, PING_MS = 1000, WINDOW = 20;
+    var BG = '#ffab3d', ROW_H = 12, LIST_Y = 32, ROWS = 7, MAX_MSGS = 200, PING_MS = 1000, WINDOW = 20;
 
     var ICON = Icons.fromRows([
         '..............',
@@ -166,21 +166,16 @@ var Nrf24LinkScene = (function() {
 
         canvas.clear(BG);
         UI.drawStatusBar(canvas, '');
-        if (this._message) { centred(this._message, 62); return; }
-
-        // Top line: channel, or the range result.
-        if (this._rangeBtn.toggled) {
-            var got = this._pings.filter(Boolean).length;
-            text('Range: ' + (this._pings.length ? Math.round(got / this._pings.length * 100) + '% arrive' : 'measuring...'), 4, 11);
-            right(got + '/' + this._pings.length + ' last ' + WINDOW, 252, 11);
-        } else {
-            text('Channel 76 (2476 MHz), 250 kbps', 4, 11);
-            right(this._msgs.length ? '' : 'say hello!', 252, 11);
-        }
+        // Title: the channel, or the range result.
+        var got = this._pings.filter(Boolean).length;
+        UI.drawAppTitle(canvas, ICON, 'Wireless link', this._message ? '' : !this._rangeBtn.toggled ? 'ch 76' :
+            this._pings.length ? 'range ' + Math.round(got / this._pings.length * 100) + '% (' + got + '/' + this._pings.length + ')' : 'range...');
+        if (this._message) { centred(this._message, 70); return; }
 
         if (!this._msgs.length) {
-            centred('Write sends a message to the ESP32', 56);
-            centred('It answers from its serial monitor', 70);
+            centred('Channel 76 (2476 MHz), 250 kbps', 46, '#613708');
+            centred('Write sends a message to the ESP32', 64);
+            centred('It answers from its serial monitor', 78);
         }
         var end = this._msgs.length - this._scroll;
         this._msgs.slice(Math.max(0, end - ROWS), end).forEach(function(m, i) {
@@ -193,7 +188,7 @@ var Nrf24LinkScene = (function() {
                 text('> ' + m.text, 4, y);
             }
         });
-        if (this._scroll) right('more below', 252, 109, '#613708');
+        if (this._scroll) right('more below', 252, 117, '#613708');
 
         this._writeBtn.render(canvas);
         this._rangeBtn.render(canvas);

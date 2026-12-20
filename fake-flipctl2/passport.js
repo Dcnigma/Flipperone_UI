@@ -15,17 +15,41 @@ var FILE = '/var/lib/flipper-ui/passport.json';
 var LEVELS = [0, 50, 150, 300, 500, 800, 1200, 1700, 2300, 3000];
 var DROP_PER_HOUR = 1.5, PET_EVERY = 30 * 60 * 1000;
 
+// A random name in the style of Flipper names: two or three made-up
+// syllables, at most 8 letters, now and then a letter as a digit (L1kiok).
+var START = ['b', 'br', 'd', 'dr', 'f', 'fl', 'g', 'gr', 'k', 'kr', 'l', 'm', 'n', 'p', 'pl', 'r', 's', 'sk', 'st', 't', 'tr', 'v', 'z', 'zw'];
+var VOWEL = ['a', 'e', 'i', 'o', 'u', 'a', 'i', 'o', 'y', 'ee', 'oo', 'ia'];
+var END   = ['', '', '', 'k', 'n', 'r', 'x', 'z', 'l', 'm', 'nk', 'p', 't', 'b'];
+var LEET  = { i: '1', o: '0', e: '3', a: '4' };
+function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+function randomName() {
+    var n;
+    do {
+        n = '';
+        var parts = Math.random() < 0.6 ? 2 : 3;
+        for (var i = 0; i < parts; i++) n += pick(START) + pick(VOWEL) + (i === parts - 1 ? pick(END) : '');
+    } while (n.length < 4 || n.length > 8);
+    if (Math.random() < 0.35) {
+        var spots = [];
+        for (var j = 1; j < n.length; j++) if (LEET[n[j]]) spots.push(j);
+        if (spots.length) { var k = pick(spots); n = n.slice(0, k) + LEET[n[k]] + n.slice(k + 1); }
+    }
+    return n.charAt(0).toUpperCase() + n.slice(1);
+}
+
 module.exports = function() {
     var p = load();
+    // Older passports were named after the computer (Kali): a name of its own.
+    var host = os.hostname().split(/[-.]/)[0];
+    if (!p.name || p.name.toLowerCase() === (host || '').toLowerCase()) { p.name = randomName(); save(); }
 
     function load() {
         try {
             var d = JSON.parse(fs.readFileSync(FILE, 'utf8'));
             if (d && typeof d.xp === 'number') return d;
         } catch (e) {}
-        var host = os.hostname().split(/[-.]/)[0] || 'Dolphin';
         return {
-            name: host.charAt(0).toUpperCase() + host.slice(1), born: Date.now(), xp: 0, apps: {},
+            name: randomName(), born: Date.now(), xp: 0, apps: {},
             today: '', todayApps: {}, days: 0, mood: 70, moodAt: Date.now(), petAt: 0
         };
     }
@@ -95,5 +119,14 @@ module.exports = function() {
         return { pet: true, state: state() };
     }
 
-    return { state: state, deed: deed, pet: pet };
+    // A new name: letters, digits, space, - and _, at most 12.
+    function rename(name) {
+        name = String(name || '').trim();
+        if (!/^[A-Za-z0-9 _-]{1,12}$/.test(name)) return { ok: false, state: state() };
+        p.name = name;
+        save();
+        return { ok: true, state: state() };
+    }
+
+    return { state: state, deed: deed, pet: pet, rename: rename };
 };

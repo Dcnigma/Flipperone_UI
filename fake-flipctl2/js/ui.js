@@ -328,6 +328,26 @@ var UI = (function() {
         }
     }
 
+    // The grey title bar of an app screen, right under the status bar
+    // (as Nmap and Internet radio draw it): the app's icon, its name in
+    // Born2bSportyV2Medium, and optionally a short status on the right.
+    // Returns the y where the app's own content starts.
+    var APP_TITLE_H = 16;
+    function drawAppTitle(canvas, icon, title, right) {
+        var y = STATUS_BAR_H;
+        canvas.drawRect(0, y, canvas.w, APP_TITLE_H, '#D9D9D9');
+        var x = 4;
+        // An icon, or a function that draws its own (an animated one).
+        if (typeof icon === 'function') { icon(2, y + 1); x = 18; }
+        else if (icon) { canvas.drawSprite(icon, 2, y + 1, '#000'); x = 18; }
+        Born2bSportyV2Medium.draw(canvas.ctx, title, x, y + 1, '#000');
+        if (right) {
+            var w = HaxrcorpFont16.textWidth(right);
+            HaxrcorpFont16.draw(canvas.ctx, right, canvas.w - 4 - w, y + 2, '#000');
+        }
+        return y + APP_TITLE_H;
+    }
+
     function drawStatusBar(canvas, title, opts) {
         // Default dark theme (black bar, white foreground). A scene can
         // pass `{ bg, fg, dim }` to override — Desktop uses #EEEEEE bg
@@ -1419,6 +1439,8 @@ var UI = (function() {
         getAirplaneMode: getAirplaneMode,
         setAirplaneMode: setAirplaneMode,
         STATUS_BAR_H:   STATUS_BAR_H,
+        drawAppTitle:   drawAppTitle,
+        APP_TITLE_H:    APP_TITLE_H,
         ITEM_H:         ITEM_H,
         PAD_LEFT:       PAD_LEFT
     };

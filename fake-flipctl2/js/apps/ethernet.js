@@ -23,7 +23,7 @@ var EthernetScene = (function() {
     var CANVAS_H              = 144;
     var TAB_H_CONNECTED       = 34;
     var MAX_TABS              = 3;        // ETH0, ETH1, USB-ETH
-    var TAB_Y                 = 26;
+    var TAB_Y                 = 31;       // under the title bar
 
     var data = null;
     var loading = true;
@@ -544,10 +544,8 @@ var EthernetScene = (function() {
         canvas.clear('#ffab3d');
         UI.drawStatusBar(canvas, '');
 
-        // Breadcrumb.
-        var titles = this.sceneManager.breadcrumb();
-        var breadcrumb = '> ' + titles.join(' > ');
-        HaxrcorpFont16.draw(canvas.ctx, breadcrumb, BREADCRUMB_X, UI.STATUS_BAR_H + 2, '#c48021');
+        // The grey title bar, as in the other apps.
+        UI.drawAppTitle(canvas, Icons.ethernet, 'Ethernet');
 
         if (loading && !data) {
             var phColor = placeholderColor();

@@ -8,7 +8,7 @@
  * it. Sending pauses Sensors and Alerts for a moment.
  */
 var SubGhzRemoteScene = (function() {
-    var BG = '#ffab3d', ROW_H = 13, LIST_Y = 27, ROWS = 7;
+    var BG = '#ffab3d', ROW_H = 13, LIST_Y = 44, ROWS = 6;
 
     function repaint() { if (window.requestRender) window.requestRender(); }
 
@@ -88,12 +88,13 @@ var SubGhzRemoteScene = (function() {
 
         canvas.clear(BG);
         UI.drawStatusBar(canvas, '');
-        if (this._error || !l) { centred(this._error || 'Starting...', 62); return; }
+        UI.drawAppTitle(canvas, SubGhzScene.ICON, 'Remote', this._sending ? 'Sending...' : '');
+        if (this._error || !l) { centred(this._error || 'Starting...', 70); return; }
 
-        text(this._sending ? 'Sending...' : 'Send to your own devices only', 4, 12);
+        text('Send to your own devices only', 4, 30, '#613708');
         if (!l.length) {
-            centred('No saved signals yet', 56);
-            centred('Save one in Sub-GHz > Read first', 70);
+            centred('No saved signals yet', 64);
+            centred('Save one in Sub-GHz > Read first', 78);
         }
         var first = Math.max(0, this._sel - ROWS + 1);
         l.slice(first, first + ROWS).forEach(function(f, k) {

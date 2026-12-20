@@ -96,7 +96,7 @@ var SubGhzScene = (function() {
 
     // ── Frequency analyzer ──────────────────────────────────────────
     var HOLD_MS = 3000;    // keep showing a frequency this long after it stopped
-    var BAR_Y = 70, BAR_H = 34, BAR_X = 4;
+    var BAR_Y = 74, BAR_H = 28, BAR_X = 4;
 
     function SubGhzAnalyzerScene(sceneManager) {
         this.sceneManager    = sceneManager || null;
@@ -161,16 +161,16 @@ var SubGhzScene = (function() {
         var h = helpers(canvas), i;
         canvas.clear(BG);
         UI.drawStatusBar(canvas, '');
-        if (this._message || !this._sweep) { h.centred(this._message || 'Starting...', 62); return; }
+        UI.drawAppTitle(canvas, ICON, 'Frequency analyzer', this._holdBtn.toggled ? 'HOLD' : '');
+        if (this._message || !this._sweep) { h.centred(this._message || 'Starting...', 70); return; }
 
         var cur = this._current();
-        h.big(cur ? cur.mhz.toFixed(2) + ' MHz' : '---.-- MHz', 16);
-        h.centred(cur ? cur.rssi + ' dBm' : 'Press a remote close by', 36);
-        if (this._holdBtn.toggled) h.text('HOLD', 4, 16);
+        h.big(cur ? cur.mhz.toFixed(2) + ' MHz' : '---.-- MHz', 32);
+        h.centred(cur ? cur.rssi + ' dBm' : 'Press a remote close by', 46);
 
         // RSSI of the current signal as a bar.
-        canvas.drawRoundFrame(4, 52, 248, 9, 2, '#000');
-        if (cur) canvas.drawRect(6, 54, Math.round(244 * level(cur.rssi)), 5, '#000');
+        canvas.drawRoundFrame(4, 60, 248, 9, 2, '#000');
+        if (cur) canvas.drawRect(6, 62, Math.round(244 * level(cur.rssi)), 5, '#000');
 
         // One bar per frequency, 433 MHz band marked underneath.
         var s = this._sweep.rssi, n = s.length, w = Math.floor(248 / n);
@@ -189,7 +189,7 @@ var SubGhzScene = (function() {
         h.right('928', BAR_X + n * w, BAR_Y + BAR_H + 3);
 
         // Last frequencies found.
-        h.text(this._history.length ? 'Last: ' + this._history.map(function(p) { return p.mhz.toFixed(2); }).join('  ') : '', 4, 116);
+        h.text(this._history.length ? 'Last: ' + this._history.map(function(p) { return p.mhz.toFixed(2); }).join('  ') : '', 4, 117);
 
         this._readBtn.render(canvas);
         this._holdBtn.render(canvas);
@@ -233,20 +233,20 @@ var SubGhzScene = (function() {
         var h = helpers(canvas), self = this;
         canvas.clear(BG);
         UI.drawStatusBar(canvas, '');
-        h.text('Hop between these (OK ticks)', 4, 12);
+        UI.drawAppTitle(canvas, ICON, 'Hopping', 'OK ticks');
         READ_FREQS.forEach(function(m, i) {
-            var y = 27 + i * 13, c = '#000';
+            var y = 31 + i * 13, c = '#000';
             if (i === self._sel) { canvas.drawRect(0, y, canvas.w, 13, '#000'); c = BG; }
             canvas.drawFrame(4, y + 3, 7, 7, c);
             if (self._list.indexOf(m) >= 0) canvas.drawRect(6, y + 5, 3, 3, c);
             h.text(mhzText(m), 15, y, c);
             if (m > 779) h.right('needs an 868 MHz antenna', 252, y, c);
         });
-        h.text('Fewer is better: each one gets less time', 4, 108, '#613708');
+        h.text('Fewer is better: each one gets less time', 4, 112, '#613708');
     };
 
     // ── Read ────────────────────────────────────────────────────────
-    var LIST_Y = 41, ROW_H = 14, ROWS = 6, DETAIL_H = 12;
+    var LIST_Y = 45, ROW_H = 14, ROWS = 6, DETAIL_H = 12;
     var signals = [];    // newest first; kept while the UI runs
 
     function SubGhzReadScene(sceneManager, mhz) {
@@ -417,19 +417,19 @@ var SubGhzScene = (function() {
         var h = helpers(canvas), self = this;
         canvas.clear(BG);
         UI.drawStatusBar(canvas, '');
-        if (this._message) { h.centred(this._message, 62); return; }
-
-        // Frequency with arrows, and the live level.
+        // Title: frequency with arrows.
         var hop = this._mhz === HOP;
-        h.text('< ' + (hop ? hopText() : mhzText(this._mhz)) + ' >', 4, 13);
-        var lv = this._level;
-        // Hopping: the level is of the frequency it is on right now.
-        h.right(lv ? lv.rssi + ' dBm' + (hop && lv.mhz ? ' ' + lv.mhz : '') : '', 252, 13);
-        canvas.drawRoundFrame(4, 28, 248, 9, 2, '#000');
+        UI.drawAppTitle(canvas, ICON, 'Read', '< ' + (hop ? hopText() : mhzText(this._mhz)) + ' >');
+        if (this._message) { h.centred(this._message, 70); return; }
+
+        // The live level (hopping: of the frequency it is on right now), the floor marked.
+        var lv = this._level, BX = 104, BW = 148;
+        h.text(lv ? lv.rssi + ' dBm' + (hop && lv.mhz ? ' ' + lv.mhz : '') : '', 4, 30);
+        canvas.drawRoundFrame(BX, 32, BW, 9, 2, '#000');
         if (lv) {
-            canvas.drawRect(6, 30, Math.round(244 * level(lv.rssi)), 5, '#000');
-            var fx = 6 + Math.round(244 * level(lv.floor + 10));
-            canvas.drawVLine(fx, 26, 13, '#613708');
+            canvas.drawRect(BX + 2, 34, Math.round((BW - 4) * level(lv.rssi)), 5, '#000');
+            var fx = BX + 2 + Math.round((BW - 4) * level(lv.floor + 10));
+            canvas.drawVLine(fx, 30, 13, '#613708');
         }
 
         if (this._detailsBtn.toggled && signals[this._sel]) {

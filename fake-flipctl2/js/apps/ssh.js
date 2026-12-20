@@ -176,12 +176,27 @@ var SshScene = (function() {
             return;
         }
 
+        // The grey title bar with on/off; the page under it moved down.
+        var state = !s ? '' : !s.installed ? 'not installed' : this._busy ? 'switching...' : s.on ? 'on' : 'off';
+        UI.drawAppTitle(canvas, ICON, 'SSH', state);
+        ctx.save();
+        ctx.translate(0, 17);
+        this._renderPage(canvas, s);
+        ctx.restore();
+        if (!s) return;
+        this._helpBtn.render(canvas);
+        if (s.installed) {
+            this._toggleBtn.text = s.on ? 'Turn off' : 'Turn on';
+            this._toggleBtn.render(canvas);
+        }
+    };
+
+    SshScene.prototype._renderPage = function(canvas, s) {
+        var ctx = canvas.ctx, F = HaxrcorpFont16, B = Born2bSportyV2Medium, GREY = '#6D6D6D';
         // v002: who to log in as, and where.
         terminal(canvas, 8, 20, 26, 24, 2);
-        F.draw(ctx, 'SSH', 42, 17, '#000');
+        F.draw(ctx, 'Log in as', 42, 17, GREY);
         if (!s) { F.draw(ctx, this._error || 'Reading...', 42, 30, GREY); return; }
-        var state = !s.installed ? 'not installed' : this._busy ? 'switching...' : s.on ? 'on' : 'off';
-        F.draw(ctx, state, 42 + F.textWidth('SSH') + 5, 17, s.on ? '#000' : GREY);
         var login = this._login();
         var big = login || 'no network', col = s.on && login ? '#000' : GREY;
         if (B.textWidth(big) <= 208) B.draw(ctx, big, 42, 26, col);
@@ -209,12 +224,6 @@ var SshScene = (function() {
         var io = s.io;
         F.draw(ctx, 'R: ' + (io ? S.bytes(io.r) + '/s' : '-'), 179, 74, '#000');
         F.draw(ctx, 'W: ' + (io ? S.bytes(io.w) + '/s' : '-'), 179, 85, '#000');
-
-        this._helpBtn.render(canvas);
-        if (s.installed) {
-            this._toggleBtn.text = s.on ? 'Turn off' : 'Turn on';
-            this._toggleBtn.render(canvas);
-        }
     };
 
     return SshScene;

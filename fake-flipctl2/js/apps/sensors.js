@@ -11,8 +11,8 @@
  */
 var SensorsScene = (function() {
     var POLL_MS = 2000, BG = '#ffab3d';
-    var TILE_W = 125, TILE_H = 47, TILE_X = [2, 129], TILE_Y = [26, 76], PER_PAGE = 4;
-    var GRAPH_X = 4, GRAPH_Y = 30, GRAPH_W = 248, GRAPH_H = 52;
+    var TILE_W = 125, TILE_H = 47, TILE_X = [2, 129], TILE_Y = [31, 80], PER_PAGE = 4;
+    var GRAPH_X = 4, GRAPH_Y = 34, GRAPH_W = 248, GRAPH_H = 40;
 
     var ICON = Icons.fromRows([
         '......##......',
@@ -173,21 +173,24 @@ var SensorsScene = (function() {
 
         canvas.clear(BG);
         UI.drawStatusBar(canvas, '');
-        if (this._error || !s) { centred(this._error || 'Starting...', 62); return; }
+        if (this._error || !s) {
+            UI.drawAppTitle(canvas, ICON, 'Sensors');
+            centred(this._error || 'Starting...', 70);
+            return;
+        }
 
         if (this._open && this._current()) { this._renderSensor(canvas, this._current(), s.now, text, right); return; }
 
-        var status = s.error ? s.error
-                   : s.paused ? 'Paused: Sub-GHz has the module'
-                   : s.listening ? 'Listening on ' + s.mhz.join(' + ') + ' MHz' : 'Starting...';
-        text(status, 4, 12);
-        right(s.sensors.length + (s.sensors.length === 1 ? ' sensor' : ' sensors'), 252, 12);
+        var sel = this._index(), first = Math.floor(sel / PER_PAGE) * PER_PAGE;
+        var status = s.error ? 'error' : s.paused ? 'paused' : s.listening ? s.mhz.join(' + ') + ' MHz' : '';
+        if (s.sensors.length > PER_PAGE) status += '  ' + (Math.floor(sel / PER_PAGE) + 1) + '/' + Math.ceil(s.sensors.length / PER_PAGE);
+        UI.drawAppTitle(canvas, ICON, 'Sensors', status);
 
-        if (!s.sensors.length) {
-            centred('Sensors show up when they send', 62);
-            centred('most send every 30-60 seconds', 78);
-        } else {
-            var sel = this._index(), first = Math.floor(sel / PER_PAGE) * PER_PAGE;
+        if (s.error || s.paused || !s.sensors.length) {
+            centred(s.error ? s.error : s.paused ? 'Paused: Sub-GHz has the module' : 'Sensors show up when they send', 62);
+            if (!s.error && !s.paused) centred('most send every 30-60 seconds', 78);
+        }
+        if (s.sensors.length && !(s.error || s.paused)) {
             s.sensors.slice(first, first + PER_PAGE).forEach(function(z, k) {
                 var x = TILE_X[k % 2], y = TILE_Y[Math.floor(k / 2)], c = '#000';
                 if (first + k === sel) {
@@ -212,9 +215,6 @@ var SensorsScene = (function() {
                 text(ago(s.now - z.last), x + 4, y + 33, c);
                 if (v.battery_ok === 0) right('LOW BAT', x + TILE_W - 5, y + 33, c);
             });
-            if (s.sensors.length > PER_PAGE) {
-                right((Math.floor(sel / PER_PAGE) + 1) + '/' + Math.ceil(s.sensors.length / PER_PAGE), 252, 116);
-            }
         }
         this._nameBtn.render(canvas);
         this._alwaysBtn.render(canvas);
@@ -222,11 +222,10 @@ var SensorsScene = (function() {
 
     SensorsScene.prototype._renderSensor = function(canvas, z, now, text, right) {
         var v = z.values || {}, ctx = canvas.ctx;
-        text(label(z).slice(0, 26), 4, 12);
         var head = [];
         if (v.temperature_C !== undefined) head.push(num(v.temperature_C, 1) + ' C');
         if (v.humidity !== undefined) head.push(v.humidity + '%');
-        right(head.join('  '), 252, 12);
+        UI.drawAppTitle(canvas, ICON, label(z).slice(0, 18), head.join('  '));
 
         // 24 h graph: temperature as a line, humidity as dots (0-100 %).
         canvas.drawRoundFrame(GRAPH_X - 2, GRAPH_Y - 3, GRAPH_W + 4, GRAPH_H + 6, 2, '#000');
@@ -260,7 +259,7 @@ var SensorsScene = (function() {
         var extra = Object.keys(v).filter(function(f) { return f !== 'temperature_C' && f !== 'humidity'; })
             .map(function(f) { return f === 'battery_ok' ? 'battery ' + (v[f] ? 'ok' : 'LOW') : f.replace(/_/g, ' ') + ' ' + v[f]; });
         if (extra.length) rows.push(extra.join('  '));
-        rows.forEach(function(r, i) { text(r.slice(0, 44), 4, 93 + i * 11); });
+        rows.forEach(function(r, i) { text(r.slice(0, 44), 4, 89 + i * 11); });
 
         if (Date.now() - this._forgetAt < 3000) {
             canvas.drawRect(0, 115, canvas.w, 13, '#000');

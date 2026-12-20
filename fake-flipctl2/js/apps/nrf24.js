@@ -13,10 +13,10 @@
 var Nrf24Scene = (function() {
     var N = 126, START_MHZ = 2400, COL_W = 2, PLOT_X = 2;
     var PLOT_W  = N * COL_W;
-    var READ_Y  = 13;
-    var SPEC_Y  = 27, SPEC_H = 44, SPEC_BASE = SPEC_Y + SPEC_H;
+    var READ_Y  = 30;
+    var SPEC_Y  = 43, SPEC_H = 34, SPEC_BASE = SPEC_Y + SPEC_H;
     var RULER_Y = SPEC_BASE + 1;
-    var FALL_Y  = 85, FALL_H = 44;
+    var FALL_Y  = 91, FALL_H = 38;
     var ALPHA   = 0.12;        // how fast the bars follow (per sweep)
     var STALE_MS = 3000;
     var BG = '#ffab3d';
@@ -152,16 +152,17 @@ var Nrf24Scene = (function() {
 
         var live = this._busy && (this._holdBtn.toggled || Date.now() - this._lastAt < STALE_MS);
         if (this._message || !live) {
+            UI.drawAppTitle(canvas, ICON, '2.4 GHz scanner');
             var msg = this._message || (this._busy ? 'No data from the nRF24' : 'Starting...');
-            F.draw(ctx, msg, Math.floor((canvas.w - F.textWidth(msg)) / 2), 62, '#000');
+            F.draw(ctx, msg, Math.floor((canvas.w - F.textWidth(msg)) / 2), 70, '#000');
             return;
         }
 
-        // Cursor readout: frequency, nRF24 channel, nearest Wi-Fi channel, how busy.
+        // Title with HOLD; cursor readout: frequency, nRF24 channel, nearest Wi-Fi channel, how busy.
+        UI.drawAppTitle(canvas, ICON, '2.4 GHz scanner', this._holdBtn.toggled ? 'HOLD' : '');
         var mhz = START_MHZ + this._cursor;
         F.draw(ctx, mhz + ' MHz  nRF ' + this._cursor + '  Wi-Fi ' + nearestWifi(mhz), PLOT_X + 2, READ_Y, '#000');
         var val = Math.round(this._busy[this._cursor] * 100) + '% busy';
-        if (this._holdBtn.toggled) val = 'HOLD  ' + val;
         F.draw(ctx, val, PLOT_X + PLOT_W - F.textWidth(val) - 2, READ_Y, '#000');
 
         for (i = 0; i < N; i++) {

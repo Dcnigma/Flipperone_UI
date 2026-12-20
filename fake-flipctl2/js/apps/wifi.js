@@ -2461,14 +2461,9 @@ var WifiScene = (function() {
         // own `breadcrumbTitle` if no scene manager is wired (the
         // standalone-render path used by some tests). Same accent
         // colour SubMenuScene uses (#ccc).
-        var titles = (this.sceneManager && typeof this.sceneManager.breadcrumb === 'function')
-            ? this.sceneManager.breadcrumb()
-            : (this.breadcrumbTitle ? [this.breadcrumbTitle] : []);
-        var trail = titles.length ? '> ' + titles.join(' > ') : '';
-        if (trail) {
-            HaxrcorpFont16.draw(canvas.ctx, trail,
-                BREADCRUMB_X, BREADCRUMB_Y, '#ccc');
-        }
+        // (Now the grey title bar, as in the other apps; the list starts
+        // right under it.)
+        UI.drawAppTitle(canvas, Icons.wifi, 'Wi-Fi');
 
         // Render each item. Dividers are now explicit entries in
         // the items list (kind === 'divider') marking GROUP
