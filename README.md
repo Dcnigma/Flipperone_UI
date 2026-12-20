@@ -41,8 +41,8 @@ Flipper One UI or the Kali desktop.
 | Bluetooth > Wall of Flippers: Flipper Zeros nearby and Bluetooth attacks | GPS > Satellites: sky map, satellites used and in view |
 | ![NFC](docs/screenshots/nfc.png) | ![NFC with a tag](docs/screenshots/nfc_tag.png) |
 | NFC: a USB ACR122U reader, waiting for a tag | NFC: an amiibo on the reader, named by amiiboapi.org, saved as a backup |
-| ![NFC write menu](docs/screenshots/nfc_write.png) | |
-| NFC: write a text, link, Wi-Fi, contact and more to a tag | |
+| ![NFC write menu](docs/screenshots/nfc_write.png) | ![RFID](docs/screenshots/rfid.png) |
+| NFC: write a text, link, Wi-Fi, contact and more to a tag | RFID: a 125 kHz EM4100 reader (Velleman K8019) with the reader's access list |
 
 Screenshots are the 256 x 144 screen at 4x, taken in headless Chromium.
 
@@ -142,6 +142,7 @@ screen a sad dolphin rests on the floor of the jar. Kept in
 | GPS | Wardriving, Satellites |
 | Media | Internet radio, Camera, Voice recorder, Walkie Talkie, TV Media Box |
 | NFC | NFC (a USB ACS ACR122U through pcscd and python3-pyscard: reads any 13.56 MHz tag's type and UID, for NTAG/Ultralight also the size and the text, link or Wi-Fi name on it; writes a text or link to your own writable NTAG/Ultralight tags after an OK; a Nintendo amiibo shows its name, series, game and picture from amiiboapi.org (looked up once, kept on the Pi); Save backs an NTAG / Ultralight tag up as a .bin in media-box/nfc; history of the last 30 tags. MIFARE Classic: UID and type only, no key cracking or copying) |
+| RFID | RFID (a USB 125 kHz EM4100 reader, Velleman K8019, over its serial protocol: reads a tag's UID on tap, hex and decimal; manages the reader's own stored access list - the cards that work its relay - with add, remove and clear; history of the last 30 tags. Read-only for tag data: EM4100 tags are not rewritable by this reader) |
 | Tools | Flipper remote (a Flipper Zero on USB: its screen and buttons), Serial terminal (USB serial devices; ESP32 firmware: Marauder, your own `.bin` files from `~/Firmware`, backups) |
 
 **Dolphin** - the advisor from Flipper One's Figma design: a talking dolphin

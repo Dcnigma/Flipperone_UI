@@ -4051,6 +4051,56 @@ function stopNfc() {
     if (child) { try { child.stdin.end(); } catch (e) {} child.kill('SIGTERM'); }
 }
 
+// ── RFID (rfid_ctl.py): a Velleman K8019 125 kHz EM4100 reader (USB serial) ──
+// Reads tag UIDs on tap and manages the reader's own stored-card list (the
+// allow-list that drives its relay). Runs while the RFID screen's stream is
+// open; tags go to the screen and into a short history (last 30, newest first).
+var RFID_CTL = path.join(__dirname, 'rfid_ctl.py');
+var RFID_FILE = '/var/lib/flipper-ui/rfid.json';
+var rfidClients = new Set(), rfidChild = null, rfidReader = null, rfidLast = null, rfidDb = null;
+var rfidHistory = [];
+try { rfidHistory = JSON.parse(fs.readFileSync(RFID_FILE, 'utf8')); } catch (e) {}
+function rfidSend(line) { rfidClients.forEach(function(res) { res.write('data: ' + line + '\n\n'); }); }
+function rfidRemember(t) {
+    var first = !rfidHistory.some(function(h) { return h.uid === t.uid; });
+    rfidHistory = rfidHistory.filter(function(h) { return h.uid !== t.uid; });
+    rfidHistory.unshift({ uid: t.uid, kind: t.kind || 'EM4100', at: Date.now() });
+    rfidHistory = rfidHistory.slice(0, 30);
+    try { fs.writeFileSync(RFID_FILE, JSON.stringify(rfidHistory)); } catch (e) {}
+    return first;
+}
+function startRfid() {
+    if (rfidChild || !rfidClients.size) return;
+    var child = rfidChild = spawn('python3', ['-u', RFID_CTL], { stdio: ['pipe', 'pipe', 'pipe'] });
+    var rest = '';
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', function(chunk) {
+        var lines = (rest + chunk).split('\n');
+        rest = lines.pop();
+        lines.forEach(function(line) {
+            line = line.trim();
+            if (!line) return;
+            var d;
+            try { d = JSON.parse(line); } catch (e) { return; }
+            if (d.type === 'tag' && d.uid) { d.first = rfidRemember(d); rfidLast = d; }
+            if (d.type === 'db') rfidDb = d;
+            if (d.type === 'reader') rfidReader = d.name;
+            if (d.type === 'noreader') { rfidReader = null; rfidLast = null; rfidDb = null; }
+            rfidSend(JSON.stringify(d));
+        });
+    });
+    child.stderr.on('data', function(d) { console.log('[rfid] ' + String(d).trim().slice(0, 300)); });
+    child.stdin.on('error', function() {});
+    function ended() { if (rfidChild === child) { rfidChild = null; rfidReader = null; rfidLast = null; rfidDb = null; } }
+    child.on('exit', ended);
+    child.on('error', ended);
+}
+function stopRfid() {
+    var child = rfidChild;
+    rfidChild = null; rfidReader = null; rfidLast = null; rfidDb = null;
+    if (child) { try { child.stdin.end(); } catch (e) {} child.kill('SIGTERM'); }
+}
+
 // ── Remote: send a saved .sub (subghz_ctl.py send) ──────────────
 // The saved files with what Remote needs: frequency, preset, length,
 // and whether this Flipper may send it (the EU 433 MHz band, AM only).
@@ -6634,6 +6684,45 @@ var server = http.createServer(function(req, res) {
             if (ok) nfcChild.stdin.write(JSON.stringify({ write: spec }) + '\n');
             res.writeHead(200, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify(ok ? { success: true } : { success: false, error: nfcChild ? 'Nothing to write' : 'NFC not open' }));
+        });
+        return;
+    }
+    // ── /api/rfid ── SSE stream while the RFID screen is open; GET history;
+    // POST /api/rfid/db (re-read list), /add, /remove, /clear { uid }
+    if (req.url === '/api/rfid' && req.method === 'GET') {
+        res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', 'Connection': 'keep-alive' });
+        res.write('\n');
+        rfidClients.add(res);
+        if (rfidReader) res.write('data: ' + JSON.stringify({ type: 'reader', name: rfidReader }) + '\n\n');
+        if (rfidDb) res.write('data: ' + JSON.stringify(rfidDb) + '\n\n');
+        if (rfidLast) res.write('data: ' + JSON.stringify(rfidLast) + '\n\n');
+        req.on('close', function() {
+            rfidClients.delete(res);
+            if (!rfidClients.size) stopRfid();
+        });
+        startRfid();
+        return;
+    }
+    if (req.url === '/api/rfid/history' && req.method === 'GET') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(rfidHistory));
+        return;
+    }
+    if ((req.url === '/api/rfid/db' || req.url === '/api/rfid/clear') && req.method === 'POST') {
+        if (rfidChild) rfidChild.stdin.write((req.url.endsWith('clear') ? '{"clear":true}' : '{"db":true}') + '\n');
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(rfidChild ? { success: true } : { success: false, error: 'RFID not open' }));
+        return;
+    }
+    if ((req.url === '/api/rfid/add' || req.url === '/api/rfid/remove') && req.method === 'POST') {
+        var rfidRemove = req.url.endsWith('remove');
+        readJsonBody(req, function(err, data) {
+            data = data || {};
+            var uid = String(data.uid || '').toLowerCase().replace(/[^0-9a-f]/g, '').slice(0, 10);
+            var ok = !!rfidChild && uid.length === 10;
+            if (ok) rfidChild.stdin.write(JSON.stringify(rfidRemove ? { remove: uid } : { add: uid }) + '\n');
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify(ok ? { success: true } : { success: false, error: rfidChild ? 'Bad UID' : 'RFID not open' }));
         });
         return;
     }
