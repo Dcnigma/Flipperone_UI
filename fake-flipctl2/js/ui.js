@@ -401,6 +401,28 @@ var UI = (function() {
         return y + 17;
     }
 
+    // A centred "plug the device in" notice, for an app whose USB / GPIO
+    // hardware is not connected. Draw the status + title bar first, then this.
+    // A small plug glyph sits above a bold title and one or more grey lines.
+    function drawConnectNotice(canvas, title, lines) {
+        var ctx = canvas.ctx, F = HaxrcorpFont16, w = canvas.w, cx = Math.floor(w / 2);
+        lines = lines || [];
+        var bw = 224, bh = 32 + lines.length * 12 + 10;
+        var bx = cx - Math.floor(bw / 2), by = Math.floor((canvas.h - bh) / 2) + 2;
+        canvas.drawRoundRect(bx, by, bw, bh, 3, '#ffab3d');
+        canvas.drawRoundFrame(bx, by, bw, bh, 3, '#000');
+        // a small USB plug: two prongs over a body with a cable
+        var py = by + 6;
+        canvas.drawRect(cx - 3, py, 2, 3, '#000');
+        canvas.drawRect(cx + 1, py, 2, 3, '#000');
+        canvas.drawRoundFrame(cx - 5, py + 3, 10, 7, 2, '#000');
+        canvas.drawRect(cx - 1, py + 10, 2, 3, '#000');
+        Born2bSportyV2Medium.draw(ctx, title, cx - Math.floor(Born2bSportyV2Medium.textWidth(title) / 2), by + 20, '#000');
+        for (var i = 0; i < lines.length; i++) {
+            F.draw(ctx, lines[i], cx - Math.floor(F.textWidth(lines[i]) / 2), by + 37 + i * 12, '#824704');
+        }
+    }
+
     // Returns the y where the app's own content starts.
     var APP_TITLE_H = 16;
     function drawAppTitle(canvas, icon, title, right) {
@@ -1515,6 +1537,7 @@ var UI = (function() {
         drawCardStrip:  drawCardStrip,
         selectorRow:    selectorRow,
         panel:          panel,
+        drawConnectNotice: drawConnectNotice,
         SEL_ROW_H:      SEL_ROW_H,
         ITEM_H:         ITEM_H,
         PAD_LEFT:       PAD_LEFT

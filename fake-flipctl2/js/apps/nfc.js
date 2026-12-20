@@ -329,6 +329,15 @@ var NfcScene = (function() {
             return;
         }
 
+        // No reader connected: a clear "plug it in" screen (not the card).
+        if (this._reader === null) {
+            UI.drawAppTitle(canvas, ICON, 'NFC', 'no reader');
+            UI.drawConnectNotice(canvas, 'No NFC reader', ['Connect the USB NFC reader (ACR122U).', 'It shows up by itself.']);
+            this._viewBtn.text = 'History';
+            this._viewBtn.render(canvas);
+            return;
+        }
+
         // The card, as the Passport: picture left, details right, strip below.
         UI.drawCard(canvas, 2, 15, 253, 129);
         var PX = 16, PY = 21, PW = 60, X = 86, LV = 126, W = 160;

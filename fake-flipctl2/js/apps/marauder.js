@@ -329,6 +329,10 @@ var MarauderScene = (function() {
 
         y = TAB_Y + H + 2;
         if (!s) { S.text(canvas, this._msg || 'Loading...', 6, y + 10); return; }
+        if (!s.open) {   // board not connected: a clear "plug it in" screen
+            UI.drawConnectNotice(canvas, 'No Marauder', ['Plug the ESP32 Marauder into USB.', 'It opens by itself.']);
+            return;
+        }
         if (TABS[this._tab].id === 'chan') {
             this._renderChannels(canvas, y);
             if (s.open) {

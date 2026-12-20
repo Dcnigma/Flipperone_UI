@@ -381,7 +381,10 @@ def main():
     except Exception as e:
         out(type='error', text='Missing module: %s' % e)
         sys.exit(1)
-    last_reader, last_uid, info, conn = None, None, None, None
+    # UNSET (not None) so the very first loop always reports the current state,
+    # including "no reader" when none is plugged in at startup.
+    UNSET = object()
+    last_reader, last_uid, info, conn = UNSET, None, None, None
     while True:
         try:
             rs = readers()

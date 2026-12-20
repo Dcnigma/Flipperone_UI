@@ -281,11 +281,17 @@ var SerialTerminalScene = (function() {
         if (!s) { S.text(canvas, this._msg || 'Loading...', 6, y + 30); return; }
         if (this._fw || s.job) return this._renderFirmware(canvas, y);
 
+        // No serial device plugged in: a clear "connect it" screen.
+        if (!s.open && !s.ports.length) {
+            UI.drawConnectNotice(canvas, 'No serial device', ['Plug in an ESP32, Arduino', 'or a USB serial cable.']);
+            this._portBtn.render(canvas);
+            return;
+        }
         var rows = this._rows(), lines = this._lines;
         var from = Math.max(0, lines.length - rows - this._scroll);
         if (!lines.length) {
             var hint = s.open ? ['Waiting for the device...', 'OK: commands   Send: type a line'] :
-                s.ports.length ? ['No port open.', 'Port chooses the device and speed.'] : ['No serial device plugged in.', 'Plug in an ESP32, Arduino or USB cable.'];
+                ['No port open.', 'Port chooses the device and speed.'];
             hint.forEach(function(t, i) { S.text(canvas, t, 6, y + 4 + i * LINE_H, i ? S.LABEL : '#000'); });
         }
         lines.slice(from, from + rows).forEach(function(l, i) { S.text(canvas, l, 4, y + i * LINE_H); });
