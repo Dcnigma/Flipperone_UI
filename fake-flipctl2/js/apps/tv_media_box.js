@@ -255,7 +255,7 @@ var TVMediaBoxScene = (function() {
         this._bodyFrame = new ResponsiveFrame({
             x: 6, y: 16, width: 244, height: 76,
             anchorH: 'left', anchorV: 'top',
-            strokeColor: '#919191', showStroke: true,
+            strokeColor: '#B97C2C', showStroke: true,
             showFill: false,
             cornerRadius: 4,
             corners: { tl: true, tr: true, bl: true, br: true }
@@ -1598,7 +1598,7 @@ var TVMediaBoxScene = (function() {
         // icon at its left and the app name in the chunky Sporty font —
         // the shared app-screen idiom (see Internet radio).
         var TITLE_Y = UI.STATUS_BAR_H;
-        ctx.fillStyle = '#D9D9D9';
+        ctx.fillStyle = '#C2741A';
         ctx.fillRect(0, TITLE_Y, canvas.w, TITLE_H);
 
         if (typeof Icons !== 'undefined' && Icons.media) {
@@ -1987,7 +1987,7 @@ var TVMediaBoxScene = (function() {
 
         if (m.state === 'missing') {
             centerSporty('Install dependencies?', titleY);
-            centerHaxrcorp('Needed for HDMI & CEC info', bodyY, '#666');
+            centerHaxrcorp('Needed for HDMI & CEC info', bodyY, '#82571F');
             this._drawStackedButton(canvas, BTN_X, btn1Y, BTN_W, BTN_H, 'Install', m.buttonIndex === 0);
             this._drawStackedButton(canvas, BTN_X, btn2Y, BTN_W, BTN_H, 'Cancel',  m.buttonIndex === 1);
             return;
@@ -2002,7 +2002,7 @@ var TVMediaBoxScene = (function() {
             if (t) { lastLine = t; break; }
         }
         if (lastLine.length > 28) lastLine = lastLine.slice(0, 26) + '..';
-        centerHaxrcorp(lastLine, bodyY, '#666');
+        centerHaxrcorp(lastLine, bodyY, '#82571F');
         this._drawStackedButton(canvas, BTN_X, btn1Y, BTN_W, BTN_H, 'Retry',  m.buttonIndex === 0);
         this._drawStackedButton(canvas, BTN_X, btn2Y, BTN_W, BTN_H, 'Cancel', m.buttonIndex === 1);
     };

@@ -88,7 +88,7 @@ var WifiScene = (function() {
     var ROW_H             = 13;       // compact row, no icons
     var SELECTOR_H        = ROW_H + 2;  // 1 px above + 1 px below
     var SELECTOR_Y_OFFSET = -1;
-    var DIVIDER_COL       = '#ccc';
+    var DIVIDER_COL       = '#FFAF46';
     // Container starts 16 px below the status bar (matches
     // SubMenuScene). Inner padding for the row text — 5 px so the
     // label sits comfortably inside the selector frame's left
@@ -186,7 +186,7 @@ var WifiScene = (function() {
             cornerRadius: 3,
             showChevron: true,
             chevronWidth: 7,
-            chevronColor: '#666666',
+            chevronColor: '#82571F',
             chevronGlyphColor: '#ffab3d'
         });
     }
@@ -819,7 +819,7 @@ var WifiScene = (function() {
                     rowY += ROW_H;
                     if (ni < last - 1) {
                         canvas.drawHLine(INNER_X + 2, rowY,
-                            dynInnerW - 4, '#EEEEEE');
+                            dynInnerW - 4, '#FFD496');
                         rowY += 1;
                     }
                 }
@@ -1156,7 +1156,7 @@ var WifiScene = (function() {
             cornerRadius: 3,
             showChevron: true,
             chevronWidth: 7,
-            chevronColor: '#666666',
+            chevronColor: '#82571F',
             chevronGlyphColor: '#ffab3d'
         });
 
@@ -2118,13 +2118,13 @@ var WifiScene = (function() {
                         // dropped to 1 px (was 2) per the latest
                         // tightening pass.
                         canvas.drawHLine(INNER_X + 3, rowAbsY + 1,
-                            dynInnerW - 6, '#ccc');
+                            dynInnerW - 6, '#FFAF46');
                     } else if (row.kind === 'divider') {
                         // Same 3-px-each-side inset as the section
                         // divider above; line sits 1 px below the
                         // row top, leaving the bottom padding alone.
                         canvas.drawHLine(INNER_X + 3, rowAbsY + 1,
-                            dynInnerW - 6, '#ccc');
+                            dynInnerW - 6, '#FFAF46');
                     } else if (row.kind === 'action') {
                         HaxrcorpFont16.draw(ctx, row.text,
                             INNER_X + 5, rowAbsY + 1, fg);
@@ -2214,7 +2214,7 @@ var WifiScene = (function() {
                         HaxrcorpFont16.draw(ctx, row.text,
                             INNER_X + 5, rowAbsY + 1, '#c48021');
                     } else if (row.kind === 'kv') {
-                        var lblColor = isPressed ? '#ffab3d' : '#6D6D6D';
+                        var lblColor = isPressed ? '#ffab3d' : '#8B5D21';
                         HaxrcorpFont16.draw(ctx, row.label,
                             INNER_X + 5, rowAbsY + 1, lblColor);
                         var lblW = HaxrcorpFont16.textWidth(row.label);
@@ -2224,7 +2224,7 @@ var WifiScene = (function() {
                     } else if (row.kind === 'sub') {
                         HaxrcorpFont16.draw(ctx, row.text,
                             INNER_X + 5, rowAbsY + 1,
-                            isPressed ? '#ffab3d' : '#6D6D6D');
+                            isPressed ? '#ffab3d' : '#8B5D21');
                     } else if (row.kind === 'value') {
                         HaxrcorpFont16.draw(ctx, row.text,
                             INNER_X + 14, rowAbsY + 1,
@@ -2248,7 +2248,7 @@ var WifiScene = (function() {
                             var ln = row.lines[li];
                             var lh = lineHeightOf(ln);
                             var lnFg     = isPressed ? '#ffab3d' : '#000';
-                            var lnLbl    = isPressed ? '#ffab3d' : '#6D6D6D';
+                            var lnLbl    = isPressed ? '#ffab3d' : '#8B5D21';
                             if (ln.kind === 'divider') {
                                 // 3-px inset on each side, top
                                 // padding 1 px — matches the
@@ -2271,7 +2271,7 @@ var WifiScene = (function() {
                             } else if (ln.kind === 'sub') {
                                 HaxrcorpFont16.draw(ctx, ln.text,
                                     BLOCK_INNER_X + 1, ly + 1,
-                                    isPressed ? '#ffab3d' : '#6D6D6D');
+                                    isPressed ? '#ffab3d' : '#8B5D21');
                             } else if (ln.kind === 'value') {
                                 HaxrcorpFont16.draw(ctx, ln.text,
                                     BLOCK_INNER_X + 10, ly + 1,
@@ -2320,7 +2320,7 @@ var WifiScene = (function() {
                             fillColor: '#ffab3d', showFill: false,
                             showChevron: true,
                             chevronWidth: 7,
-                            chevronColor: '#666666',
+                            chevronColor: '#82571F',
                             chevronGlyphColor: '#ffab3d'
                         });
                         csf.render(canvas);
@@ -2441,8 +2441,8 @@ var WifiScene = (function() {
         var midBase = ltX + ltW + TOGGLE_SPACING;
         var midTxtW = HaxrcorpFont16.textWidth(midTxt);
         var midX    = Math.floor(midBase + (midW - midTxtW) / 2);
-        var ltCol = (this._arrowPressed === 'left')  ? '#222222' : color;
-        var gtCol = (this._arrowPressed === 'right') ? '#222222' : color;
+        var ltCol = (this._arrowPressed === 'left')  ? '#2B1D0A' : color;
+        var gtCol = (this._arrowPressed === 'right') ? '#2B1D0A' : color;
         HaxrcorpFont16.draw(ctx, '<',     ltX,  y, ltCol);
         HaxrcorpFont16.draw(ctx, midTxt,  midX, y, color);
         HaxrcorpFont16.draw(ctx, '>',     gtX,  y, gtCol);
@@ -2460,7 +2460,7 @@ var WifiScene = (function() {
         // scene's `breadcrumbTitle`. Falls back to this scene's
         // own `breadcrumbTitle` if no scene manager is wired (the
         // standalone-render path used by some tests). Same accent
-        // colour SubMenuScene uses (#ccc).
+        // colour SubMenuScene uses (#FFAF46).
         // (Now the grey title bar, as in the other apps; the list starts
         // right under it.)
         UI.drawAppTitle(canvas, Icons.wifi, 'Wi-Fi');

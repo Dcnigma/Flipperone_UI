@@ -182,7 +182,7 @@ var WifiMonitorScene = (function() {
             canvas.drawRect(0, titleY, canvas.w, TITLE_H, '#000');
             centred(fit(alert.text, 244), titleY + 1, '#ffab3d');
         } else {
-            canvas.drawRect(0, titleY, canvas.w, TITLE_H, '#D9D9D9');
+            canvas.drawRect(0, titleY, canvas.w, TITLE_H, '#C2741A');
             canvas.drawSprite(ICON, 2, titleY + 1, '#000');
             var head = page === 'channels' ? 'Channels' : page === 'alerts' ? 'Alerts'
                 : page === 'details' && net ? ascii(name(net))

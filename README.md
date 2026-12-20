@@ -17,6 +17,10 @@ Flipper One UI or the Kali desktop.
 | Home screen: the dolphin swimming in a glass tube | Right: the dashboard, CPU, RAM, disk and network |
 | ![Home screen, network](docs/screenshots/home_network.png) | ![The dolphin reports](docs/screenshots/dolphin.png) |
 | Right again: temperature, power, target, name and every link | Tap the dolphin: it says how the Pi is doing |
+| ![Theme picker](docs/screenshots/display_settings.png) | ![Green theme](docs/screenshots/home_green.png) |
+| Settings > Display: pick a theme and warmth from a list | the home screen in Game Boy green |
+| ![Blue theme](docs/screenshots/home_blue.png) | ![Amber theme](docs/screenshots/home.png) |
+| and in blue | and the default amber (mono B&W too) |
 | ![Main menu](docs/screenshots/menu.png) | ![Boot menu](docs/screenshots/boot_menu.png) |
 | Main menu | Boot menu: Kali desktop, Flipper One UI, Router and the other systems |
 | ![Apps](docs/screenshots/apps.png) | ![Wireless apps](docs/screenshots/wireless.png) |
@@ -164,7 +168,10 @@ folders (SMB), and an Admin switch for system folders.
 or a phone shared over USB (iPhone and Android).
 
 **Settings** - System info, Bluetooth (pair speakers, mice, controllers),
-Audio (where sound goes, also for Kodi and Kali), Battery / power info, Disk info (SD card, USB
+Audio (where sound goes, also for Kodi and Kali), Display (colour themes:
+Amber, Green Game Boy, Blue, Mono B&W, plus a Warmth step to correct the DSI
+panel; the UI is one amber brightness ramp re-tinted by one screen filter),
+Battery / power info, Disk info (SD card, USB
 sticks, network folders), Update (from a git repository you choose),
 Reboot.
 

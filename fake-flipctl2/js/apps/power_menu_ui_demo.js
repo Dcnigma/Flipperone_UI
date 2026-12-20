@@ -19,7 +19,7 @@ var PowerMenuUIDemoScene = (function() {
     // and the Settings submenu (via SubMenuScene.setHeaderRenderer)
     // so the two pages match.
     function drawDemoChrome(canvas) {
-        HaxrcorpFont16.draw(canvas.ctx, VERSION_LABEL, 4, 3, '#696969');
+        HaxrcorpFont16.draw(canvas.ctx, VERSION_LABEL, 4, 3, '#865A20');
         if (typeof UI !== 'undefined' && typeof UI.drawBattery === 'function') {
             UI.drawBattery(canvas, '#000');
         }

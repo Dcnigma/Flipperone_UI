@@ -500,7 +500,7 @@ var FilesScene = (function() {
         var ctx = canvas.ctx, F = HaxrcorpFont16, titleY = UI.STATUS_BAR_H, pane = this._panes[this._side];
         canvas.clear('#ffab3d');
         UI.drawStatusBar(canvas, '');
-        canvas.drawRect(0, titleY, canvas.w, TITLE_H, '#D9D9D9');
+        canvas.drawRect(0, titleY, canvas.w, TITLE_H, '#C2741A');
         canvas.drawSprite(ICON, 2, titleY + 1, '#000');
         Born2bSportyV2Medium.draw(ctx, 'Files', 18, titleY + 1, '#000');
         if (this._admin) {

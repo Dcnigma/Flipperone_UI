@@ -197,7 +197,7 @@ var TextScene = (function() {
         new UI.Scrollbar(this._lines.length, rows, this._index).render(canvas, 253, y, rows * ROW_H - 1, 1);
 
         UI.drawStatusBar(canvas, '');
-        canvas.drawRect(0, titleY, canvas.w, TITLE_H, '#D9D9D9');
+        canvas.drawRect(0, titleY, canvas.w, TITLE_H, '#C2741A');
         canvas.drawSprite(FilesScene.ICON, 2, titleY + 1, '#000');
         var right = (writable ? '' : this._file.part ? 'first part  ' : 'read-only  ') + (this._index + 1) + '/' + this._lines.length;
         F.draw(ctx, right, 252 - F.textWidth(right), titleY + 2, '#000');

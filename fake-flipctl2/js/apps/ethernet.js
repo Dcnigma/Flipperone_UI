@@ -394,12 +394,12 @@ var EthernetScene = (function() {
                 // heavy against the divider beneath it.
                 Born2bSportyV2Medium.draw(ctx, row.text, contentX, y - 2, '#000');
             } else if (row.kind === 'kv') {
-                HaxrcorpFont16.draw(ctx, row.label, contentX, y, '#6D6D6D');
+                HaxrcorpFont16.draw(ctx, row.label, contentX, y, '#8B5D21');
                 var lblW = HaxrcorpFont16.textWidth(row.label);
                 HaxrcorpFont16.draw(ctx, row.value,
                     contentX + lblW + MODAL_LABEL_GAP, y, '#000');
             } else if (row.kind === 'sub') {
-                HaxrcorpFont16.draw(ctx, row.text, contentX, y, '#6D6D6D');
+                HaxrcorpFont16.draw(ctx, row.text, contentX, y, '#8B5D21');
             } else if (row.kind === 'value') {
                 HaxrcorpFont16.draw(ctx, row.text, contentX + MODAL_INDENT, y, '#000');
             } else if (row.kind === 'metrics') {
@@ -564,7 +564,7 @@ var EthernetScene = (function() {
             return;
         }
         if (error && !data) {
-            canvas.drawText('Error', 4, TAB_Y, '#888');
+            canvas.drawText('Error', 4, TAB_Y, '#AD7429');
             return;
         }
 

@@ -3,7 +3,7 @@ var UIDemoScene = (function() {
     var PAD_X    = 6;
     var PAD_Y    = 1;
     var RADIUS   = 2;
-    var COLOR_DIM = '#EAEAEA';  // shade of white for unselected items
+    var COLOR_DIM = '#FFCF8D';  // shade of white for unselected items
     var ITEM_W   = 240;  // Menu item width
     var ITEM_H   = 20;   // Menu item height
 

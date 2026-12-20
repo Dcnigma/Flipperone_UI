@@ -88,7 +88,7 @@ var RoutingScene = (function() {
 
         canvas.clear('#ffab3d');
         UI.drawStatusBar(canvas, '');
-        canvas.drawRect(0, titleY, canvas.w, TITLE_H, '#D9D9D9');
+        canvas.drawRect(0, titleY, canvas.w, TITLE_H, '#C2741A');
         canvas.drawSprite(ICON, 2, titleY + 1, '#000');
         Born2bSportyV2Medium.draw(ctx, 'Routing', 18, titleY + 1, '#000');
         var state = !c || c.busy ? 'Checking...' : c.internet !== null ? 'Internet OK' : c.gateway !== null ? 'No internet' : 'No router';

@@ -388,7 +388,7 @@ var DesktopScene = (function() {
     // drawn either way and the temperature string is omitted.
     function drawThermalCard(canvas, labelX, labelY, iconX, iconY, label, icon, tempC) {
         if (label) {
-            HaxrcorpFont16.draw(canvas.ctx, label, labelX, labelY, '#6D6D6D');
+            HaxrcorpFont16.draw(canvas.ctx, label, labelX, labelY, '#8B5D21');
         }
         canvas.drawSprite(icon, iconX, iconY, '#000');
 
@@ -423,7 +423,7 @@ var DesktopScene = (function() {
     // → W, formatted via `awk '{printf "%.2f W"}' …`).
     function drawPowerCard(canvas, labelX, labelY, iconX, iconY, label, icon, watts, state) {
         if (label) {
-            HaxrcorpFont16.draw(canvas.ctx, label, labelX, labelY, '#6D6D6D');
+            HaxrcorpFont16.draw(canvas.ctx, label, labelX, labelY, '#8B5D21');
         }
         canvas.drawSprite(icon, iconX, iconY, '#000');
         if (watts === null) {
@@ -542,9 +542,9 @@ var DesktopScene = (function() {
         // a middle rule between the current-target and hostname lines,
         // and the bottom at 62 px (shifted by hostnameShift when the
         // value wraps). 1 px tall, full canvas width, light gray.
-        canvas.drawRect(0, UI.STATUS_BAR_H + 34, canvas.w, 1, '#ccc');
-        canvas.drawRect(0, midDividerY, canvas.w, 1, '#ccc');
-        canvas.drawRect(0, UI.STATUS_BAR_H + 62 + hostnameShift, canvas.w, 1, '#ccc');
+        canvas.drawRect(0, UI.STATUS_BAR_H + 34, canvas.w, 1, '#FFAF46');
+        canvas.drawRect(0, midDividerY, canvas.w, 1, '#FFAF46');
+        canvas.drawRect(0, UI.STATUS_BAR_H + 62 + hostnameShift, canvas.w, 1, '#FFAF46');
 
         // Current-target line — centered "Current target: <profile>"
         // (label gray, value black). Drawn only once the active
@@ -556,7 +556,7 @@ var DesktopScene = (function() {
             var tgtGap    = 4;
             var tgtValueW = HaxrcorpFont16.textWidth(this.currentTargetProfile);
             var tgtLabelX = Math.floor((canvas.w - (tgtLabelW + tgtGap + tgtValueW)) / 2);
-            HaxrcorpFont16.draw(canvas.ctx, tgtLabel, tgtLabelX, targetY, '#6D6D6D');
+            HaxrcorpFont16.draw(canvas.ctx, tgtLabel, tgtLabelX, targetY, '#8B5D21');
             HaxrcorpFont16.draw(canvas.ctx, this.currentTargetProfile,
                 tgtLabelX + tgtLabelW + tgtGap, targetY, '#000');
         }
@@ -565,7 +565,7 @@ var DesktopScene = (function() {
             // Two-line layout: label on top, value below, both centered.
             var lblW = HaxrcorpFont16.textWidth(hostnameLabel);
             HaxrcorpFont16.draw(canvas.ctx, hostnameLabel,
-                Math.floor((canvas.w - lblW) / 2), hostnameLabelY, '#6D6D6D');
+                Math.floor((canvas.w - lblW) / 2), hostnameLabelY, '#8B5D21');
             var valW = HaxrcorpFont16.textWidth(this.hostnameRaw);
             HaxrcorpFont16.draw(canvas.ctx, this.hostnameRaw,
                 Math.floor((canvas.w - valW) / 2),
@@ -581,7 +581,7 @@ var DesktopScene = (function() {
             var hostnameTotalW = hostnameLabelW
                 + (this.hostnameRaw ? hostnameGap + hostnameValueW : 0);
             var hostnameLabelX = Math.floor((canvas.w - hostnameTotalW) / 2);
-            HaxrcorpFont16.draw(canvas.ctx, hostnameLabel, hostnameLabelX, hostnameLabelY, '#6D6D6D');
+            HaxrcorpFont16.draw(canvas.ctx, hostnameLabel, hostnameLabelX, hostnameLabelY, '#8B5D21');
             if (this.hostnameRaw) {
                 var hostValueX = hostnameLabelX + hostnameLabelW + hostnameGap;
                 HaxrcorpFont16.draw(canvas.ctx, this.hostnameRaw, hostValueX, hostnameY, '#000');
@@ -624,7 +624,7 @@ var DesktopScene = (function() {
         // followed by the Wi-Fi card if connected (label "WIFI"). Each
         // card is two lines ("<NAME> IPv4: <ipv4>" / "IPv6: <ipv6>")
         // centered horizontally. Interface names and IP values render in
-        // black; "IPv4:"/"IPv6:" labels are gray (#6D6D6D).
+        // black; "IPv4:"/"IPv6:" labels are gray (#8B5D21).
         // Build the card list so the renderer doesn't have to know
         // which slot index belongs to ETH vs WIFI — they're all just
         // {name, ip4, ip6} entries.
@@ -739,10 +739,10 @@ var DesktopScene = (function() {
         canvas.drawRect(x + 2, y, 3, 1, '#000');
         canvas.drawRect(x + 1, y + 1, 1, 11, '#000');
         canvas.drawRect(x + 5, y + 1, 1, 11, '#000');
-        canvas.drawRect(x + 3, y + 5, 1, 8, '#6D6D6D');
-        canvas.drawRect(x + 1, y + 12, 5, 6, '#6D6D6D');
-        canvas.drawRect(x, y + 13, 7, 4, '#6D6D6D');
-        for (var i = 2; i < 11; i += 2) canvas.drawRect(x + 7, y + i, 2, 1, '#6D6D6D');
+        canvas.drawRect(x + 3, y + 5, 1, 8, '#8B5D21');
+        canvas.drawRect(x + 1, y + 12, 5, 6, '#8B5D21');
+        canvas.drawRect(x, y + 13, 7, 4, '#8B5D21');
+        for (var i = 2; i < 11; i += 2) canvas.drawRect(x + 7, y + i, 2, 1, '#8B5D21');
     }
 
     // ── The tube home screen (Figma linux_desktop_v04.3) ─────────────
@@ -781,7 +781,7 @@ var DesktopScene = (function() {
     }
 
     DesktopScene.prototype._renderTube = function(canvas) {
-        var F = HaxrcorpFont16, ctx = canvas.ctx, GREY = '#6D6D6D', DOTS = '#9a5a10';
+        var F = HaxrcorpFont16, ctx = canvas.ctx, GREY = '#8B5D21', DOTS = '#9a5a10';
         canvas.clear('#ffab3d');
         UI.drawStatusBar(canvas, '');
 
@@ -887,7 +887,7 @@ var DesktopScene = (function() {
     }
     function labelValue(canvas, label, value, x, y) {
         var F = HaxrcorpFont16;
-        F.draw(canvas.ctx, label, x, y, '#6D6D6D');
+        F.draw(canvas.ctx, label, x, y, '#8B5D21');
         F.draw(canvas.ctx, value, x + F.textWidth(label) + 2, y, '#000');
     }
     function degrees(canvas, v, x, y, color) {
@@ -900,7 +900,7 @@ var DesktopScene = (function() {
 
     DesktopScene.prototype._renderDash = function(canvas) {
         var F = HaxrcorpFont16, B = Born2bSportyV2Medium, ctx = canvas.ctx;
-        var GREY = '#6D6D6D', RULE = '#ffd08f', s = this.sys || {};
+        var GREY = '#8B5D21', RULE = '#ffd08f', s = this.sys || {};
         canvas.clear('#ffab3d');
         UI.drawStatusBar(canvas, '');
         var host = (this.hostnameRaw || '').toUpperCase();
@@ -970,11 +970,11 @@ var DesktopScene = (function() {
         var day = DAYS[now.getDay()] + '. ' + MONTHS[now.getMonth()] + '. ' + now.getDate() + ' ';
         var cx = canvas.w - 3 - F.textWidth(clock);
         F.draw(ctx, clock, cx, 112, '#ffab3d');
-        F.draw(ctx, day, cx - 3 - F.textWidth(day), 112, '#8c8c8c');
+        F.draw(ctx, day, cx - 3 - F.textWidth(day), 112, '#B2782B');
     };
     function labelValueOn(canvas, label, value, x, y) {
         var F = HaxrcorpFont16;
-        F.draw(canvas.ctx, label, x, y, '#8c8c8c');
+        F.draw(canvas.ctx, label, x, y, '#B2782B');
         F.draw(canvas.ctx, value, x + F.textWidth(label) + 2, y, '#ffab3d');
     }
 
@@ -985,7 +985,7 @@ var DesktopScene = (function() {
     // The Figma "Linux home screen idea" (linux_desktop_v002): name and
     // address at the top, the clock, four readings with lines to the jar.
     DesktopScene.prototype._renderJar = function(canvas) {
-        var F = HaxrcorpFont16, ctx = canvas.ctx, GREY = '#6D6D6D', LINE = '#d98a1c';
+        var F = HaxrcorpFont16, ctx = canvas.ctx, GREY = '#8B5D21', LINE = '#d98a1c';
         canvas.clear('#ffab3d');
         UI.drawStatusBar(canvas, '');
 
@@ -1085,7 +1085,7 @@ var DesktopScene = (function() {
         var F = HaxrcorpFont16, GAP = 5;
         var ip4 = eth.ip4 || 'no IPv4';
         var w = F.textWidth(eth.name) + GAP + F.textWidth(ip4), x = Math.floor((canvas.w - w) / 2);
-        F.draw(canvas.ctx, eth.name, x, line1Y, '#6D6D6D');
+        F.draw(canvas.ctx, eth.name, x, line1Y, '#8B5D21');
         F.draw(canvas.ctx, ip4, x + F.textWidth(eth.name) + GAP, line1Y, '#000');
         if (line2Y === null || !eth.ip6) return;        // no room, or none
         drawTiny(canvas, eth.ip6, Math.floor((canvas.w - tinyWidth(eth.ip6)) / 2), line2Y, '#000');

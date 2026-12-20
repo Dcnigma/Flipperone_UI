@@ -163,7 +163,7 @@ var SshScene = (function() {
     function gb(n) { return n >= 10 * 1e9 ? Math.round(n / 1e9) : (n / 1e9).toFixed(1); }
 
     SshScene.prototype.render = function(canvas) {
-        var ctx = canvas.ctx, F = HaxrcorpFont16, B = Born2bSportyV2Medium, GREY = '#6D6D6D', s = this._s;
+        var ctx = canvas.ctx, F = HaxrcorpFont16, B = Born2bSportyV2Medium, GREY = '#8B5D21', s = this._s;
         canvas.clear('#ffab3d');
         UI.drawStatusBar(canvas, '');
 
@@ -192,7 +192,7 @@ var SshScene = (function() {
     };
 
     SshScene.prototype._renderPage = function(canvas, s) {
-        var ctx = canvas.ctx, F = HaxrcorpFont16, B = Born2bSportyV2Medium, GREY = '#6D6D6D';
+        var ctx = canvas.ctx, F = HaxrcorpFont16, B = Born2bSportyV2Medium, GREY = '#8B5D21';
         // v002: who to log in as, and where.
         terminal(canvas, 8, 20, 26, 24, 2);
         F.draw(ctx, 'Log in as', 42, 17, GREY);

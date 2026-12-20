@@ -939,7 +939,7 @@ var InternetRadioScene = (function() {
         UI.drawStatusBar(canvas, '');
 
         // ── Title header ─────────────────────────────────────
-        // Full-width, 16 px tall, #D9D9D9 fill, anchored
+        // Full-width, 16 px tall, #C2741A fill, anchored
         // immediately below the status bar (no gap). Carries
         // the app's name in Born2bSportyV2Medium — bigger /
         // chunkier than the standard HaxrcorpFont16 the rest
@@ -948,7 +948,7 @@ var InternetRadioScene = (function() {
         var ctx     = canvas.ctx;
         var TITLE_H = 16;
         var TITLE_Y = UI.STATUS_BAR_H;             // flush against the status bar
-        ctx.fillStyle = '#D9D9D9';
+        ctx.fillStyle = '#C2741A';
         ctx.fillRect(0, TITLE_Y, canvas.w, TITLE_H);
 
         // Static radio glyph — frame 0 of the animated strip,
@@ -1045,7 +1045,7 @@ var InternetRadioScene = (function() {
             DIVIDER_PAD_X,
             dividerY,
             canvas.w - DIVIDER_PAD_X * 2,
-            '#ccc');
+            '#FFAF46');
 
         // Selector outline — 16 px tall, flush with the row's
         // top y. Suppressed while the dropdown is open — the
@@ -1340,7 +1340,7 @@ var InternetRadioScene = (function() {
 
         if (m.state === 'missing') {
             centerSporty('Install mpg123?', titleY);
-            centerHaxrcorp('MP3 decoder for radio streaming', bodyY, '#666');
+            centerHaxrcorp('MP3 decoder for radio streaming', bodyY, '#82571F');
             this._drawStackedButton(canvas, BTN_X, btn1Y, BTN_W, BTN_H, 'Install', m.buttonIndex === 0);
             this._drawStackedButton(canvas, BTN_X, btn2Y, BTN_W, BTN_H, 'Cancel',  m.buttonIndex === 1);
             return;
@@ -1359,7 +1359,7 @@ var InternetRadioScene = (function() {
             if (t) { lastLine = t; break; }
         }
         if (lastLine.length > 28) lastLine = lastLine.slice(0, 26) + '..';
-        centerHaxrcorp(lastLine, bodyY, '#666');
+        centerHaxrcorp(lastLine, bodyY, '#82571F');
         this._drawStackedButton(canvas, BTN_X, btn1Y, BTN_W, BTN_H, 'Retry',  m.buttonIndex === 0);
         this._drawStackedButton(canvas, BTN_X, btn2Y, BTN_W, BTN_H, 'Cancel', m.buttonIndex === 1);
     };
@@ -1498,7 +1498,7 @@ var InternetRadioScene = (function() {
         var body = m.station ? ('Could not start ' + m.station)
                              : 'Could not start stream';
         if (body.length > 28) body = body.slice(0, 26) + '..';
-        centerHaxrcorp(body, bodyY, '#666');
+        centerHaxrcorp(body, bodyY, '#82571F');
         this._drawStackedButton(canvas, BTN_X, btnY, BTN_W, BTN_H, 'OK', true);
     };
 

@@ -32,7 +32,7 @@ var ComponentSelectorFrame = (function() {
         // affordance for component cards.
         this.showChevron       = options.showChevron       !== undefined ? options.showChevron       : true;
         this.chevronWidth      = options.chevronWidth      !== undefined ? options.chevronWidth      : 7;
-        this.chevronColor      = options.chevronColor      || '#666666';   // bar background (mid-grey by default)
+        this.chevronColor      = options.chevronColor      || '#82571F';   // bar background (mid-grey by default)
         this.chevronGlyphColor = options.chevronGlyphColor || '#ffab3d';
     }
 
@@ -208,6 +208,6 @@ ComponentSelectorFrame.tweakables = [
     { section: 'chevron' },
     { key: 'showChevron',       type: 'bool',  default: true, label: 'show chevron' },
     { key: 'chevronWidth',      type: 'range', min: 0, max: 16, default: 7, label: 'bar width' },
-    { key: 'chevronColor',      type: 'color', default: '#666666', label: 'bar color' },
+    { key: 'chevronColor',      type: 'color', default: '#82571F', label: 'bar color' },
     { key: 'chevronGlyphColor', type: 'color', default: '#ffab3d', label: 'glyph color' }
 ];

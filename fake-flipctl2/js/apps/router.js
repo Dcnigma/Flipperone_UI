@@ -237,13 +237,13 @@ var RouterScene = (function() {
 
         canvas.clear('#ffab3d');
         UI.drawStatusBar(canvas, '');
-        canvas.drawRect(0, titleY, canvas.w, TITLE_H, '#D9D9D9');
+        canvas.drawRect(0, titleY, canvas.w, TITLE_H, '#C2741A');
         canvas.drawSprite(ICON, 2, titleY + 1, '#000');
         PAGES.forEach(function(name, i) {
             var x = 18 + i * 52;
             if (i === self._page) {
                 canvas.drawRoundRect(x, titleY + 1, 50, TITLE_H - 2, 3, '#000');
-                middle(name, x + 25, titleY + 1, '#D9D9D9');
+                middle(name, x + 25, titleY + 1, '#C2741A');
             } else middle(name, x + 25, titleY + 1);
         });
         if (s) right({ off: 'Off', starting: 'Starting', on: 'On', failed: 'Failed' }[s.state] || '', 252, titleY + 1);

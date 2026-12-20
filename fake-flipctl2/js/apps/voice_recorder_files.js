@@ -18,7 +18,7 @@ var VoiceRecorderFilesScene = (function() {
     // difference is the header: a gray title bar instead of a
     // "> Title" breadcrumb, matching how the parent
     // VoiceRecorderScene chrome reads.
-    var TITLE_FILL    = '#D9D9D9';
+    var TITLE_FILL    = '#C2741A';
     var TITLE_H       = 16;
     var ICON_X        = 2;
     var TITLE_TEXT_X  = 18;
@@ -26,7 +26,7 @@ var VoiceRecorderFilesScene = (function() {
 
     var CONTAINER_X   = 5;
     var CONTAINER_W   = 224;
-    var DIVIDER_COLOR = '#ccc';
+    var DIVIDER_COLOR = '#FFAF46';
 
     // 4 visible rows — leaves headroom above the bottom button
     // strip. At MenuLine.H = 20 + 1 px divider, four rows take
@@ -475,7 +475,7 @@ var VoiceRecorderFilesScene = (function() {
         // always fits without truncation.
         var fnY = Y + TOP_PAD + TITLE_H;
         HaxrcorpFont16.draw(ctx, fname,
-            X + Math.floor((W - fnW) / 2), fnY + 2, '#666');
+            X + Math.floor((W - fnW) / 2), fnY + 2, '#82571F');
         // Stacked buttons — Cancel on top (safe default),
         // Delete below.
         var BTN_W = W - 16;
@@ -879,7 +879,7 @@ var VoiceRecorderFilesScene = (function() {
             width: PROG_W, height: PROG_H,
             anchorH: 'left', anchorV: 'top',
             showStroke: false,
-            showFill:   true, fillColor: '#D9D9D9',
+            showFill:   true, fillColor: '#C2741A',
             cornerRadius: 2,
             corners: { tl: true, tr: true, bl: true, br: true }
         }).render(canvas);

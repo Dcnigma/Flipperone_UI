@@ -1139,7 +1139,7 @@ var VoiceRecorderScene = (function() {
         }
         if (m.state === 'missing') {
             centerSporty('Install ' + fmtLabel + '?', titleY);
-            centerHaxrcorp('Encoder needed for recording', bodyY, '#666');
+            centerHaxrcorp('Encoder needed for recording', bodyY, '#82571F');
             this._drawStackedButton(canvas, BTN_X, btn1Y, BTN_W, BTN_H,
                 'Install', m.buttonIndex === 0);
             this._drawStackedButton(canvas, BTN_X, btn2Y, BTN_W, BTN_H,
@@ -1154,7 +1154,7 @@ var VoiceRecorderScene = (function() {
             if (t) { lastLine = t; break; }
         }
         if (lastLine.length > 28) lastLine = lastLine.slice(0, 26) + '..';
-        centerHaxrcorp(lastLine, bodyY, '#666');
+        centerHaxrcorp(lastLine, bodyY, '#82571F');
         this._drawStackedButton(canvas, BTN_X, btn1Y, BTN_W, BTN_H,
             'Retry',  m.buttonIndex === 0);
         this._drawStackedButton(canvas, BTN_X, btn2Y, BTN_W, BTN_H,
@@ -1717,7 +1717,7 @@ var VoiceRecorderScene = (function() {
     // gray header carrying the app icon + name in
     // Born2bSportyV2Medium.
     var TITLE_H        = 16;
-    var TITLE_FILL     = '#D9D9D9';
+    var TITLE_FILL     = '#C2741A';
     var ICON_X         = 2;     // 2 px in from the left edge
     var TITLE_TEXT_X   = 18;    // 14-px icon ends at col 15, then 2 px gap
     var TITLE_TEXT_DY  = 1;     // baseline drop below status-bar bottom

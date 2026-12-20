@@ -261,7 +261,7 @@ var DolphinSettingsScene = (function() {
         var ctx = canvas.ctx, F = HaxrcorpFont16, top = UI.STATUS_BAR_H, s = this._frame ? DolphinSprites.wave2 : DolphinSprites.wave1;
         canvas.clear('#ffab3d');
         UI.drawStatusBar(canvas, '');
-        canvas.drawRect(0, top, canvas.w, 16, '#D9D9D9');
+        canvas.drawRect(0, top, canvas.w, 16, '#C2741A');
         Born2bSportyV2Medium.draw(ctx, 'Dolphin', 4, top + 1, '#000');
         var m = s.mask, x = 108, y = 31;
         ctx.fillStyle = '#ffab3d';

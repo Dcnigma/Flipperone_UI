@@ -147,12 +147,12 @@ var TouchpadTestScene = (function() {
         }
 
         if (s.length === 0 && state.moves === 0) {
-            canvas.drawText('Move finger or mouse', 4, 18, '#888');
-            canvas.drawText('OK clear  BACK exit', 4, canvas.h - 9, '#888');
+            canvas.drawText('Move finger or mouse', 4, 18, '#AD7429');
+            canvas.drawText('OK clear  BACK exit', 4, canvas.h - 9, '#AD7429');
         } else {
             var stat = 'm:' + state.moves + ' t:' + state.taps;
             var sw = canvas.textWidth(stat);
-            canvas.drawText(stat, canvas.w - sw - 4, canvas.h - 9, '#888');
+            canvas.drawText(stat, canvas.w - sw - 4, canvas.h - 9, '#AD7429');
         }
     };
 

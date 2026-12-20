@@ -602,7 +602,7 @@ var TextInputScreen = (function() {
         var body = "Your text won't be saved.";
         var bodyW = HaxrcorpFont16.textWidth(body);
         HaxrcorpFont16.draw(ctx, body,
-            X + Math.floor((W - bodyW) / 2), bodyY, '#666');
+            X + Math.floor((W - bodyW) / 2), bodyY, '#82571F');
 
         this._drawDiscardModalButton(canvas, BTN_X, btn1Y, BTN_W, BTN_H,
             'Keep',    m.buttonIndex === 0);

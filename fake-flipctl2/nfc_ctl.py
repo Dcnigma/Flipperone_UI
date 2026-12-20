@@ -143,6 +143,12 @@ class Tag:
         d, sw = self.apdu([0xFF, 0xD6, 0x00, page, 0x04] + list(four))
         return sw == 0x9000
 
+    def ulc_protected(self):
+        """True if this is an Ultralight C whose pages sit behind a 3DES key
+        (it answers the 0x1A auth with an 8-byte challenge). No key is tried."""
+        d = self.thru([0x1A, 0x00])
+        return bool(d and len(d) >= 9 and d[0] == 0xAF)
+
 
 def parse_ndef(msg):
     """NDEF records (short and long) to [{kind, text}]."""
@@ -167,7 +173,18 @@ def parse_ndef(msg):
             recs.append({'kind': 'Text', 'text': pl[1 + lang:].decode(enc, 'replace')})
         elif tnf == 1 and rtype == b'U' and pl:
             pre = URI_PREFIX[pl[0]] if pl[0] < len(URI_PREFIX) else ''
-            recs.append({'kind': 'Link', 'text': pre + pl[1:].decode('utf-8', 'replace')})
+            uri = pre + pl[1:].decode('utf-8', 'replace')
+            low = uri.lower()
+            if low.startswith('mailto:'): recs.append({'kind': 'Email', 'text': uri[7:]})
+            elif low.startswith('tel:'): recs.append({'kind': 'Phone', 'text': uri[4:]})
+            elif low.startswith('sms:'): recs.append({'kind': 'SMS', 'text': uri[4:]})
+            elif low.startswith('geo:'): recs.append({'kind': 'Location', 'text': uri[4:]})
+            else: recs.append({'kind': 'Link', 'text': uri})
+        elif tnf == 2 and rtype == b'text/vcard':
+            name = ''
+            for ln in pl.decode('utf-8', 'replace').splitlines():
+                if ln.upper().startswith('FN:'): name = ln[3:].strip()
+            recs.append({'kind': 'Contact', 'text': name or '(card)'})
         elif tnf == 2 and rtype == b'application/vnd.wfa.wsc':
             ssid, j = '', 0
             while j + 4 <= len(pl):
@@ -177,6 +194,8 @@ def parse_ndef(msg):
             recs.append({'kind': 'Wi-Fi', 'text': ssid or '(network)'})
         elif tnf == 2:
             recs.append({'kind': 'Data', 'text': rtype.decode('ascii', 'replace')})
+        elif tnf == 4 and rtype == b'android.com:pkg':
+            recs.append({'kind': 'App', 'text': pl.decode('utf-8', 'replace')})
         elif tnf == 4:
             recs.append({'kind': 'App', 'text': rtype.decode('ascii', 'replace')})
         elif tnf != 0:
@@ -221,6 +240,15 @@ def read_tag(tag, atr):
     if not head:
         info['note'] = 'Could not read it.'
         return info
+    # An Ultralight C with its pages locked behind a 3DES key: readable UID
+    # and first pages, but page 4 up refuses a plain read. Report it plainly;
+    # no key is guessed or cracked.
+    if code == 0x003A and info['pages'] <= 16 and tag.read4(4) is None:
+        info['kind'] = 'MIFARE Ultralight C'
+        info['size'] = 144
+        info['note'] = ('Protected: pages locked with a 3DES key.' if tag.ulc_protected()
+                        else 'Could not read its pages.')
+        return info
     cc = head[12:16]                                    # page 3
     if bytes(cc) == bytes([0xF1, 0x10, 0xFF, 0xEE]) and info['kind'] == 'NTAG215':
         # A Nintendo amiibo: its figure ID sits readable on pages 21-22;
@@ -251,29 +279,78 @@ def read_tag(tag, atr):
     return info
 
 
-def build_ndef(kind, value):
-    v = value.encode('utf-8')
-    if kind == 'url':
-        prefix = 0
-        for k, p in enumerate(URI_PREFIX):
-            if p and value.startswith(p) and len(p) > len(URI_PREFIX[prefix]): prefix = k
-        payload = bytes([prefix]) + value[len(URI_PREFIX[prefix]):].encode('utf-8')
-        rtype = b'U'
-    else:
-        payload = bytes([2]) + b'en' + v
-        rtype = b'T'
+# Wi-Fi Simple Config (WSC) auth and encryption codes, per network type.
+WIFI_AUTH = {'open': 0x0001, 'wep': 0x0002, 'wpa': 0x0002, 'wpa2': 0x0020, 'wpa3': 0x0020}
+WIFI_ENC = {'open': 0x0001, 'wep': 0x0002, 'wpa': 0x0004, 'wpa2': 0x0008, 'wpa3': 0x0008}
+URI_SCHEME = {'email': 'mailto:', 'phone': 'tel:', 'sms': 'sms:', 'geo': 'geo:'}
+
+
+def _wsc(t, v):
+    """One WSC TLV: 2-byte type, 2-byte length, value."""
+    return t.to_bytes(2, 'big') + len(v).to_bytes(2, 'big') + v
+
+
+def wifi_wsc(ssid, password, auth):
+    auth = auth if auth in WIFI_AUTH else 'wpa2'
+    cred = (_wsc(0x1026, b'\x01')                                     # network index
+            + _wsc(0x1045, ssid.encode('utf-8'))                     # SSID
+            + _wsc(0x1003, WIFI_AUTH[auth].to_bytes(2, 'big'))       # auth type
+            + _wsc(0x100F, WIFI_ENC[auth].to_bytes(2, 'big'))        # encryption
+            + _wsc(0x1027, (b'' if auth == 'open' else password.encode('utf-8')))   # key
+            + _wsc(0x1020, b'\x00' * 6))                             # MAC: any
+    return _wsc(0x100E, cred)                                         # credential wrapper
+
+
+def uri_payload(uri):
+    """A URI record payload with the known-prefix byte compressed out."""
+    prefix = 0
+    for k, p in enumerate(URI_PREFIX):
+        if p and uri.startswith(p) and len(p) > len(URI_PREFIX[prefix]): prefix = k
+    return bytes([prefix]) + uri[len(URI_PREFIX[prefix]):].encode('utf-8')
+
+
+def ndef_record(tnf, rtype, payload):
+    """One NDEF record, the only one in the message (MB and ME set)."""
     if len(payload) < 256:
-        rec = bytes([0xD1, 1, len(payload)]) + rtype + payload        # MB ME SR, well known
-    else:
-        rec = bytes([0xC1, 1]) + len(payload).to_bytes(4, 'big') + rtype + payload
+        return bytes([0xD0 | 0x10 | tnf, len(rtype), len(payload)]) + rtype + payload
+    return bytes([0xD0 | tnf, len(rtype)]) + len(payload).to_bytes(4, 'big') + rtype + payload
+
+
+def build_ndef(spec):
+    """An NDEF message (as a type-3 TLV) from a write spec dict with a 'kind'."""
+    kind = spec.get('kind', 'text')
+    if kind == 'url':
+        rec = ndef_record(1, b'U', uri_payload(spec.get('value', '')))
+    elif kind in URI_SCHEME:                                          # email, phone, sms, geo
+        val = spec.get('value', '')
+        sch = URI_SCHEME[kind]
+        if val.lower().startswith(sch): val = val[len(sch):]
+        rec = ndef_record(1, b'U', uri_payload(sch + val))
+    elif kind == 'wifi':
+        rec = ndef_record(2, b'application/vnd.wfa.wsc',
+                          wifi_wsc(spec.get('ssid', ''), spec.get('password', ''), spec.get('auth', 'wpa2')))
+    elif kind == 'contact':
+        lines = ['BEGIN:VCARD', 'VERSION:3.0']
+        if spec.get('name'): lines.append('FN:' + spec['name'])
+        if spec.get('phone'): lines.append('TEL:' + spec['phone'])
+        if spec.get('email'): lines.append('EMAIL:' + spec['email'])
+        lines.append('END:VCARD')
+        rec = ndef_record(2, b'text/vcard', ('\r\n'.join(lines) + '\r\n').encode('utf-8'))
+    elif kind == 'app':
+        rec = ndef_record(4, b'android.com:pkg', spec.get('value', '').encode('utf-8'))
+    else:                                                             # text
+        rec = ndef_record(1, b'T', bytes([2]) + b'en' + spec.get('value', '').encode('utf-8'))
     tlv = bytes([0x03, len(rec)]) if len(rec) < 255 else bytes([0x03, 0xFF]) + len(rec).to_bytes(2, 'big')
     return tlv + rec + bytes([0xFE])
 
 
-def write_tag(tag, info, kind, value):
+def write_tag(tag, info, spec):
     if not info or not info.get('writable'):
         return False, 'This tag cannot be written.'
-    data = build_ndef(kind, value)
+    try:
+        data = build_ndef(spec)
+    except Exception:
+        return False, 'Could not build that record.'
     if len(data) > (info.get('size') or 0):
         return False, 'Too long for this tag (%d of %d bytes).' % (len(data), info.get('size') or 0)
     data += bytes((-len(data)) % 4)
@@ -361,13 +438,11 @@ def main():
                 continue
             w = cmd.get('write')
             if w:
-                kind = 'url' if w.get('kind') == 'url' else 'text'
-                value = str(w.get('value', ''))[:700]
                 if conn is None or not info:
                     out(type='written', ok=False, text='No tag on the reader.')
                     continue
                 try:
-                    ok, text = write_tag(Tag(conn), info, kind, value)
+                    ok, text = write_tag(Tag(conn), info, w)
                     if ok:
                         info = read_tag(Tag(conn), bytes(conn.getATR()))
                         out(type='tag', **info)

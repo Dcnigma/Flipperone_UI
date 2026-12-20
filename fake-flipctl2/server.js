@@ -6582,7 +6582,7 @@ var server = http.createServer(function(req, res) {
         return;
     }
     // ── /api/nfc ── GET stream (SSE) while the NFC screen is open;
-    // GET /api/nfc/history; POST /api/nfc/write { kind: text|url, value }
+    // GET /api/nfc/history; POST /api/nfc/write { kind, value|ssid|... }
     if (req.url === '/api/nfc' && req.method === 'GET') {
         res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', 'Connection': 'keep-alive' });
         res.write('\n');
@@ -6620,9 +6620,18 @@ var server = http.createServer(function(req, res) {
     if (req.url === '/api/nfc/write' && req.method === 'POST') {
         readJsonBody(req, function(err, data) {
             data = data || {};
-            var value = String(data.value || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 700);
-            var ok = !!nfcChild && value.length > 0;
-            if (ok) nfcChild.stdin.write(JSON.stringify({ write: { kind: data.kind === 'url' ? 'url' : 'text', value: value } }) + '\n');
+            // Build a sanitised NDEF write spec: a known kind and its string
+            // fields, each a single line and length-capped. nfc_ctl.py turns
+            // it into the record (text, link, Wi-Fi, contact, app, ...).
+            var KINDS = { text: 1, url: 1, wifi: 1, email: 1, phone: 1, sms: 1, geo: 1, contact: 1, app: 1 };
+            var clean = function(s) { return String(s || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 700); };
+            var spec = { kind: KINDS[data.kind] ? data.kind : 'text' };
+            ['value', 'ssid', 'password', 'auth', 'name', 'phone', 'email'].forEach(function(f) {
+                if (data[f] !== undefined && data[f] !== null) spec[f] = clean(data[f]);
+            });
+            var has = spec.value || spec.ssid || spec.name || spec.phone || spec.email;
+            var ok = !!nfcChild && !!has;
+            if (ok) nfcChild.stdin.write(JSON.stringify({ write: spec }) + '\n');
             res.writeHead(200, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify(ok ? { success: true } : { success: false, error: nfcChild ? 'Nothing to write' : 'NFC not open' }));
         });

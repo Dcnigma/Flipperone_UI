@@ -328,7 +328,7 @@ var UI = (function() {
         }
     }
 
-    // The grey title bar of an app screen, right under the status bar
+    // The dark-amber title bar of an app screen, right under the status bar
     // (as Nmap and Internet radio draw it): the app's icon, its name in
     // Born2bSportyV2Medium, and optionally a short status on the right.
     // ── The card (Passport, NFC): cut corners, a notch in each side, a
@@ -368,11 +368,44 @@ var UI = (function() {
         }
     }
 
+    // ── House style for value pickers and pop-up windows (the "Dropdowns"
+    // design): a rounded-border row with a label on the left and a value on
+    // the right, and titled windows built from the same frame. Reuse these
+    // in every app so the look stays consistent.
+    //   selectorRow(canvas, x, y, w, label, value, opts)
+    //   opts: { focused, chevrons (wrap value in < >), drill (trailing >),
+    //           h (row height, default 16) }
+    var SEL_ROW_H = 16;
+    function selectorRow(canvas, x, y, w, label, value, opts) {
+        opts = opts || {};
+        var ctx = canvas.ctx, h = opts.h || SEL_ROW_H, F = HaxrcorpFont16;
+        var fg = opts.focused ? '#ffab3d' : '#000';
+        var vg = opts.focused ? '#ffd08f' : '#824704';
+        if (opts.focused) canvas.drawRect(x + 2, y + 2, w - 4, h - 4, '#000');
+        canvas.drawRoundFrame(x, y, w, h, 3, '#000');
+        F.draw(ctx, label, x + 7, y + Math.floor((h - 9) / 2) + 1, fg);
+        var val = value == null ? '' : String(value);
+        if (opts.chevrons) val = '< ' + val + ' >';
+        else if (opts.drill) val = val + '  >';
+        if (val) F.draw(ctx, val, x + w - 8 - F.textWidth(val), y + Math.floor((h - 9) / 2) + 1, vg);
+        return y + h;
+    }
+    // A titled pop-up window: one rounded border, a filled title bar, and a
+    // body area. Returns the y where the body starts.
+    function panel(canvas, x, y, w, h, title) {
+        canvas.drawRoundRect(x, y, w, h, 3, '#ffab3d');        // filled rounded body
+        canvas.drawRect(x + 2, y, w - 4, 15, '#C2741A');       // title band (inset of the round)
+        canvas.drawRect(x, y + 15, w, 1, '#000');              // divider under the title
+        if (title) Born2bSportyV2Medium.draw(canvas.ctx, title, x + 6, y + 1, '#000');
+        canvas.drawRoundFrame(x, y, w, h, 3, '#000');          // the single rounded border
+        return y + 17;
+    }
+
     // Returns the y where the app's own content starts.
     var APP_TITLE_H = 16;
     function drawAppTitle(canvas, icon, title, right) {
         var y = STATUS_BAR_H;
-        canvas.drawRect(0, y, canvas.w, APP_TITLE_H, '#D9D9D9');
+        canvas.drawRect(0, y, canvas.w, APP_TITLE_H, '#C2741A');
         var x = 4;
         // An icon, or a function that draws its own (an animated one).
         if (typeof icon === 'function') { icon(2, y + 1); x = 18; }
@@ -387,12 +420,12 @@ var UI = (function() {
 
     function drawStatusBar(canvas, title, opts) {
         // Default dark theme (black bar, white foreground). A scene can
-        // pass `{ bg, fg, dim }` to override — Desktop uses #EEEEEE bg
+        // pass `{ bg, fg, dim }` to override — Desktop uses #FFD496 bg
         // with #000 fg, for example.
         opts = opts || {};
         var bg  = opts.bg  || '#000';
         var fg  = opts.fg  || '#ffab3d';
-        var dim = opts.dim || '#707070';  // empty signal bars / soft accents
+        var dim = opts.dim || '#8F6022';  // empty signal bars / soft accents
 
         canvas.drawRect(0, 0, canvas.w, STATUS_BAR_H, bg);
         var top = STATUS_BAR_PAD_TOP;
@@ -537,7 +570,7 @@ var UI = (function() {
         var trackY = STATUS_BAR_H + 2;
         var trackH = canvas.h - trackY;
 
-        canvas.drawRect(trackX, trackY, SCROLLBAR_W, trackH, '#333');
+        canvas.drawRect(trackX, trackY, SCROLLBAR_W, trackH, '#412C10');
 
         var thumbH = Math.max(8, Math.floor(trackH * (visibleItems / totalItems)));
         var maxOffset = totalItems - visibleItems;
@@ -809,7 +842,7 @@ var UI = (function() {
 
     PopupMenuLeft.prototype.render = function(canvas) {
         // Draw shell (body + tab)
-        canvas.drawPopupLeft(this.x, this.y, this.bodyW, this.bodyH, this.tabW, '#ffab3d', '#363636', '#000');
+        canvas.drawPopupLeft(this.x, this.y, this.bodyW, this.bodyH, this.tabW, '#ffab3d', '#452E10', '#000');
 
         // Draw menu items
         for (var i = 0; i < this.items.length; i++) {
@@ -1480,6 +1513,9 @@ var UI = (function() {
         APP_TITLE_H:    APP_TITLE_H,
         drawCard:       drawCard,
         drawCardStrip:  drawCardStrip,
+        selectorRow:    selectorRow,
+        panel:          panel,
+        SEL_ROW_H:      SEL_ROW_H,
         ITEM_H:         ITEM_H,
         PAD_LEFT:       PAD_LEFT
     };

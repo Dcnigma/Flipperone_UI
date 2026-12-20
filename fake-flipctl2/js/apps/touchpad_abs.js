@@ -92,7 +92,7 @@ var TouchpadAbsScene = (function() {
         var ago = lastMsgAt ? (Date.now() - lastMsgAt) : -1;
         var dbg = 'm:' + msgCount + ' r:' + renderCount +
                   ' tr:' + transitions + ' ago:' + ago + 'ms';
-        canvas.drawText(dbg, 4, 134, '#888');
+        canvas.drawText(dbg, 4, 134, '#AD7429');
     };
 
     return TouchpadAbsScene;

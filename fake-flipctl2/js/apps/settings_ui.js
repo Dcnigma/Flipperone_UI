@@ -29,7 +29,7 @@ var SettingsUI = (function() {
         var F = HaxrcorpFont16, y = UI.STATUS_BAR_H;
         canvas.clear('#ffab3d');
         UI.drawStatusBar(canvas, '');
-        canvas.drawRect(0, y, canvas.w, TITLE_H, '#D9D9D9');
+        canvas.drawRect(0, y, canvas.w, TITLE_H, '#C2741A');
         if (icon) canvas.drawSprite(icon, 2, y + 1, '#000');
         Born2bSportyV2Medium.draw(canvas.ctx, title, 18, y + 1, '#000');
         if (right) F.draw(canvas.ctx, right, 252 - F.textWidth(right), y + 2, '#000');

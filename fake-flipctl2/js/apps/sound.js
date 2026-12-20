@@ -164,18 +164,18 @@ var PlaySoundScene = (function() {
         UI.drawStatusBar(canvas, 'Play sound');
 
         if (loading) {
-            canvas.drawText('Loading...', 4, UI.STATUS_BAR_H + 4, '#888');
+            canvas.drawText('Loading...', 4, UI.STATUS_BAR_H + 4, '#AD7429');
             return;
         }
         if (error) {
-            canvas.drawText('Error loading files', 4, UI.STATUS_BAR_H + 4, '#888');
-            canvas.drawText('[Back]', 4, canvas.h - 9, '#888');
+            canvas.drawText('Error loading files', 4, UI.STATUS_BAR_H + 4, '#AD7429');
+            canvas.drawText('[Back]', 4, canvas.h - 9, '#AD7429');
             if (typeof Touch !== 'undefined') Touch.add(0, canvas.h - 11, 44, 11, 'back');
             return;
         }
         if (files.length === 0) {
-            canvas.drawText('No audio files', 4, UI.STATUS_BAR_H + 4, '#888');
-            canvas.drawText('[Back]', 4, canvas.h - 9, '#888');
+            canvas.drawText('No audio files', 4, UI.STATUS_BAR_H + 4, '#AD7429');
+            canvas.drawText('[Back]', 4, canvas.h - 9, '#AD7429');
             if (typeof Touch !== 'undefined') Touch.add(0, canvas.h - 11, 44, 11, 'back');
             return;
         }
@@ -285,18 +285,18 @@ var AudioDevicesScene = (function() {
         UI.drawStatusBar(canvas, 'Audio devices');
 
         if (loading) {
-            canvas.drawText('Loading...', 4, UI.STATUS_BAR_H + 4, '#888');
+            canvas.drawText('Loading...', 4, UI.STATUS_BAR_H + 4, '#AD7429');
             return;
         }
         if (error) {
-            canvas.drawText('Error reading devices', 4, UI.STATUS_BAR_H + 4, '#888');
-            canvas.drawText('[Back]', 4, canvas.h - 9, '#888');
+            canvas.drawText('Error reading devices', 4, UI.STATUS_BAR_H + 4, '#AD7429');
+            canvas.drawText('[Back]', 4, canvas.h - 9, '#AD7429');
             if (typeof Touch !== 'undefined') Touch.add(0, canvas.h - 11, 44, 11, 'back');
             return;
         }
         if (devices.length === 0) {
-            canvas.drawText('No audio devices', 4, UI.STATUS_BAR_H + 4, '#888');
-            canvas.drawText('[Back]', 4, canvas.h - 9, '#888');
+            canvas.drawText('No audio devices', 4, UI.STATUS_BAR_H + 4, '#AD7429');
+            canvas.drawText('[Back]', 4, canvas.h - 9, '#AD7429');
             if (typeof Touch !== 'undefined') Touch.add(0, canvas.h - 11, 44, 11, 'back');
             return;
         }
@@ -408,12 +408,12 @@ var VolumeScene = (function() {
         var y = UI.STATUS_BAR_H + 4;
 
         if (loading) {
-            canvas.drawText('Loading...', 4, y, '#888');
+            canvas.drawText('Loading...', 4, y, '#AD7429');
             return;
         }
         if (error) {
-            canvas.drawText('Error reading volume', 4, y, '#888');
-            canvas.drawText('[Back]', 4, canvas.h - 9, '#888');
+            canvas.drawText('Error reading volume', 4, y, '#AD7429');
+            canvas.drawText('[Back]', 4, canvas.h - 9, '#AD7429');
             if (typeof Touch !== 'undefined') Touch.add(0, canvas.h - 11, 44, 11, 'back');
             return;
         }
@@ -426,21 +426,21 @@ var VolumeScene = (function() {
             var c = controls[i];
             var cy = y + i * blockH;
             var selected = (i === selectedControl);
-            var textColor = selected ? '#ffab3d' : '#888';
+            var textColor = selected ? '#ffab3d' : '#AD7429';
             var prefix = selected ? '>' : ' ';
 
             canvas.drawText(prefix + c.label + ': ' + c.volume + '%', 4, cy, textColor);
 
             var barY = cy + 10;
-            canvas.drawFrame(4, barY, barW + 2, barH + 2, selected ? '#ffab3d' : '#888');
+            canvas.drawFrame(4, barY, barW + 2, barH + 2, selected ? '#ffab3d' : '#AD7429');
             var fillW = Math.round(barW * (c.volume / 100));
             if (fillW > 0) {
-                canvas.drawRect(5, barY + 1, fillW, barH, selected ? '#ffab3d' : '#888');
+                canvas.drawRect(5, barY + 1, fillW, barH, selected ? '#ffab3d' : '#AD7429');
             }
         }
 
-        canvas.drawText('</>  Adjust    ^/v  Select', 4, canvas.h - 20, '#888');
-        canvas.drawText('[Back]', 4, canvas.h - 9, '#888');
+        canvas.drawText('</>  Adjust    ^/v  Select', 4, canvas.h - 20, '#AD7429');
+        canvas.drawText('[Back]', 4, canvas.h - 9, '#AD7429');
         if (typeof Touch !== 'undefined') Touch.add(0, canvas.h - 11, 44, 11, 'back');
     };
 
@@ -530,9 +530,9 @@ var RestartDriverScene = (function() {
             var cancelLabel = '[Cancel]';
             if (buttonIndex === 0) {
                 canvas.drawText(restartLabel, 4, btnY, '#ffab3d');
-                canvas.drawText(cancelLabel, 4 + restartLabel.length * 6 + 12, btnY, '#888');
+                canvas.drawText(cancelLabel, 4 + restartLabel.length * 6 + 12, btnY, '#AD7429');
             } else {
-                canvas.drawText(restartLabel, 4, btnY, '#888');
+                canvas.drawText(restartLabel, 4, btnY, '#AD7429');
                 canvas.drawText(cancelLabel, 4 + restartLabel.length * 6 + 12, btnY, '#ffab3d');
             }
             return;
@@ -540,7 +540,7 @@ var RestartDriverScene = (function() {
 
         if (state === 'running') {
             canvas.drawText('Restarting driver...', 4, y, '#ffab3d');
-            canvas.drawText('Please wait', 4, y + lineH, '#888');
+            canvas.drawText('Please wait', 4, y + lineH, '#AD7429');
             return;
         }
 
@@ -553,10 +553,10 @@ var RestartDriverScene = (function() {
                 for (var i = 0; i < lines.length && i < 5; i++) {
                     var line = lines[i];
                     if (line.length > 42) line = line.substring(0, 40) + '..';
-                    canvas.drawText(line, 4, y + lineH * (i + 2), '#888');
+                    canvas.drawText(line, 4, y + lineH * (i + 2), '#AD7429');
                 }
             }
-            canvas.drawText('[Back]', 4, canvas.h - 9, '#888');
+            canvas.drawText('[Back]', 4, canvas.h - 9, '#AD7429');
             if (typeof Touch !== 'undefined') Touch.add(0, canvas.h - 11, 44, 11, 'back');
             return;
         }
@@ -568,10 +568,10 @@ var RestartDriverScene = (function() {
             for (var j = 0; j < failLines.length && j < 6; j++) {
                 var fLine = failLines[j];
                 if (fLine.length > 42) fLine = fLine.substring(0, 40) + '..';
-                canvas.drawText(fLine, 4, y + lineH * (j + 1), '#888');
+                canvas.drawText(fLine, 4, y + lineH * (j + 1), '#AD7429');
             }
         }
-        canvas.drawText('[Back]', 4, canvas.h - 9, '#888');
+        canvas.drawText('[Back]', 4, canvas.h - 9, '#AD7429');
         if (typeof Touch !== 'undefined') Touch.add(0, canvas.h - 11, 44, 11, 'back');
     };
 

@@ -217,7 +217,7 @@ var TrafficScene = (function() {
 
         canvas.clear('#ffab3d');
         UI.drawStatusBar(canvas, '');
-        canvas.drawRect(0, titleY, canvas.w, TITLE_H, '#D9D9D9');
+        canvas.drawRect(0, titleY, canvas.w, TITLE_H, '#C2741A');
         canvas.drawSprite(ICON, 2, titleY + 1, '#000');
         Born2bSportyV2Medium.draw(ctx, page === 'types' ? 'Types' : page === 'graph' ? 'Traffic' : 'Hosts', 18, titleY + 1, '#000');
         if (this._error) centred(this._error, 72);

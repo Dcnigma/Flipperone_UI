@@ -95,7 +95,7 @@ var ModemScene = (function() {
 
         canvas.clear('#ffab3d');
         UI.drawStatusBar(canvas, '');
-        canvas.drawRect(0, titleY, canvas.w, TITLE_H, '#D9D9D9');
+        canvas.drawRect(0, titleY, canvas.w, TITLE_H, '#C2741A');
         canvas.drawSprite(Icons.modem_4g, 2, titleY + 1, '#000');
         Born2bSportyV2Medium.draw(ctx, '4G Modem', 18, titleY + 1, '#000');
 

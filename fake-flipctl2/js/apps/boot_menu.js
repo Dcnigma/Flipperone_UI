@@ -16,7 +16,7 @@ var BootMenuScene = (function() {
     var CONTAINER_W   = 224;
     var HEADER_Y      = 5;     // U-BOOT header baseline
     var CONTAINER_Y   = 20;    // first row top (below the header)
-    var DIVIDER_COLOR = '#ccc';
+    var DIVIDER_COLOR = '#FFAF46';
 
     var SELECTOR_X             = 4;
     var SELECTOR_W_WITH_SCROLL = 244;
@@ -492,7 +492,7 @@ var BootMenuScene = (function() {
         // default" in black, with the selector.
         var isDef = !!this.items[this.selectedIndex]._isDefault;
         var label = isDef ? 'Selected as default' : 'Select as default';
-        var color = isDef ? '#AAAAAA' : '#000';
+        var color = isDef ? '#D99134' : '#000';
 
         var maxW   = HaxrcorpFont16.textWidth(label);
         var modalW = maxW + 21;   // 10 px left / 11 px right of the text

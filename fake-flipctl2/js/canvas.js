@@ -162,7 +162,7 @@ var FlipCanvas = (function() {
     // Middle button — both top corners rounded
     FlipCanvas.prototype.drawMiddleButton = function(text, x, w, pressed, disabled) {
         var y = this.h - BTN_H;
-        var c = disabled ? { bg: '#ccc', fg: '#c48021' } : _btnColors(pressed);
+        var c = disabled ? { bg: '#FFAF46', fg: '#c48021' } : _btnColors(pressed);
         this.ctx.fillStyle = c.bg;
         // Fill main areas (4px radius)
         this.ctx.fillRect(x + 3, y,      w - 6, 1);         // Row 0: 4px from edges
@@ -198,7 +198,7 @@ var FlipCanvas = (function() {
         this.drawMiddleButton('', x, w, pressed, disabled);
         if (!icon) return;
         var y = this.h - BTN_H;
-        var c = disabled ? { bg: '#ccc', fg: '#c48021' } : _btnColors(pressed);
+        var c = disabled ? { bg: '#FFAF46', fg: '#c48021' } : _btnColors(pressed);
         var ix = x + Math.floor((w - icon.w) / 2);
         // Centred, plus an optional per-button vertical nudge (dy).
         var iy = y + Math.floor((BTN_H - icon.h) / 2) + (dy || 0);
@@ -246,7 +246,7 @@ var FlipCanvas = (function() {
     // linked to the keyboard chrome family.
     FlipCanvas.prototype.drawNumericTabButton = function(text, x, y, w, pressed, disabled) {
         var h = BTN_H;
-        var c = disabled ? { bg: '#ccc', fg: '#c48021' } : _btnColors(pressed);
+        var c = disabled ? { bg: '#FFAF46', fg: '#c48021' } : _btnColors(pressed);
         var stroke = '#824704';
         this.ctx.fillStyle = c.bg;
         // Fill: rounded TOP (r=4 step), then full-width down to bottom.
@@ -279,7 +279,7 @@ var FlipCanvas = (function() {
     // square BOTTOM. Matches drawNumericTabButton above.
     FlipCanvas.prototype.drawIconTabButton = function(icon, x, y, w, pressed, disabled) {
         var h = BTN_H;
-        var c = disabled ? { bg: '#ccc', fg: '#c48021' } : _btnColors(pressed);
+        var c = disabled ? { bg: '#FFAF46', fg: '#c48021' } : _btnColors(pressed);
         var stroke = '#824704';
         this.ctx.fillStyle = c.bg;
         this.ctx.fillRect(x + 3, y,     w - 6, 1);
@@ -358,7 +358,7 @@ var FlipCanvas = (function() {
     // pair is centred together inside the button.
     FlipCanvas.prototype.drawLeftButton = function(text, x, w, pressed, disabled, icon) {
         var y = this.h - BTN_H;
-        var c = disabled ? { bg: '#ccc', fg: '#c48021' } : _btnColors(pressed);
+        var c = disabled ? { bg: '#FFAF46', fg: '#c48021' } : _btnColors(pressed);
         this.ctx.fillStyle = c.bg;
         // Fill main areas (4px right radius)
         this.ctx.fillRect(x,     y,      w - 3, 1);         // Row 0: 4px from right
@@ -383,7 +383,7 @@ var FlipCanvas = (function() {
     // Right button — flush with right screen edge, only top-left corner rounded
     FlipCanvas.prototype.drawRightButton = function(text, x, w, pressed, disabled) {
         var y = this.h - BTN_H;
-        var c = disabled ? { bg: '#ccc', fg: '#c48021' } : _btnColors(pressed);
+        var c = disabled ? { bg: '#FFAF46', fg: '#c48021' } : _btnColors(pressed);
         this.ctx.fillStyle = c.bg;
         // Fill main areas (4px left radius)
         this.ctx.fillRect(x + 3, y,      w - 3, 1);         // Row 0: 4px from left
@@ -416,7 +416,7 @@ var FlipCanvas = (function() {
         var y = this.h - BTN_H;
         // Standard button colours: white fill at rest, inverted to
         // black bg / white text while pressed, gray when disabled.
-        var c = disabled ? { bg: '#ccc', fg: '#c48021' } : _btnColors(pressed);
+        var c = disabled ? { bg: '#FFAF46', fg: '#c48021' } : _btnColors(pressed);
 
         // Body fill — rounded top-left rectangle (the lower BTN_H px).
         // The step matches the icon's rounded corner so the fill sits
@@ -545,7 +545,7 @@ var FlipCanvas = (function() {
     // drawPopupLeft(x, y, bodyW, bodyH, tabW, bg, tabBg, fg)
     // Popup with two rectangles: body (top, TL/TR/BR rounded r=4, BL square)
     // and tab (bottom, BL/BR rounded r=4, TL/TR square).
-    // Body: white (#ffa550), Tab: darker (#4d4d4d)
+    // Body: white (#ffa550), Tab: darker (#624217)
     FlipCanvas.prototype.drawPopupLeft = function(x, y, bodyW, bodyH, tabW, bg, tabBg, fg) {
         var TAB_H = 17;
         var R = 4;
@@ -1465,7 +1465,7 @@ var FlipCanvas = (function() {
             // 2) so the label optically sits at the row's natural
             // text baseline.
             var llY = keyboardY + 2;
-            HaxrcorpFont16.draw(ctx, langLabel, llX, llY, '#888888');
+            HaxrcorpFont16.draw(ctx, langLabel, llX, llY, '#AD7429');
         }
 
         // (Removed: "Delete" label + back-icon affordance that

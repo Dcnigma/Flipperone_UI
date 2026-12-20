@@ -268,7 +268,7 @@ var SubMenuScene = (function() {
                 selectedItem.onToggle();
             }
             // Visual tap feedback on the pressed chevron — 120ms in
-            // #222222, then reverts to the normal status colour. 120ms
+            // #2B1D0A, then reverts to the normal status colour. 120ms
             // is long enough to be visible past the rAF cadence and
             // the 200ms animation tick.
             selectedItem.arrowPressed = action;

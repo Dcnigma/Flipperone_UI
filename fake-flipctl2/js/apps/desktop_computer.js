@@ -49,7 +49,7 @@ var DesktopComputerScene = (function() {
         var msgW = HaxrcorpFont16.textWidth(msg);
         HaxrcorpFont16.draw(ctx, msg,
             Math.floor((canvas.w - msgW) / 2),
-            Math.floor((canvas.h - 11) / 2), '#666');
+            Math.floor((canvas.h - 11) / 2), '#82571F');
     };
 
     return DesktopComputerScene;

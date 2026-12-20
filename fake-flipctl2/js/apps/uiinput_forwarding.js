@@ -111,7 +111,7 @@ var UIInputForwardingScene = (function() {
     // 16-px gray title strip flush beneath it carrying the app
     // name in Born2bSportyV2Medium.
     var TITLE_H       = 16;
-    var TITLE_FILL    = '#D9D9D9';
+    var TITLE_FILL    = '#C2741A';
     var TITLE_TEXT_X  = 4;    // no icon → text flush-left
     var TITLE_TEXT_DY = 1;
 

@@ -8,7 +8,7 @@
  *     number; right-aligned status "Connected" in HaxrcorpFont16, 8px
  *     from the right.
  *   - When disconnected: only the icon, port number, and a right-aligned
- *     "Disconnected" status. The whole tab renders greyed out (#888).
+ *     "Disconnected" status. The whole tab renders greyed out (#AD7429).
  *
  * States:
  *   - `selected === false` → ResponsiveFrame (rounded rect, no shadow).
@@ -33,7 +33,7 @@ var EthernetTab = (function() {
     // 3px higher than the HaxrcorpFont16 IP / status text.
     var NAME_DRAW_Y     = 3;   // Born2bSporty "ETHn"
     var INFO_DRAW_Y     = 4;   // HaxrcorpFont16 role + speed/disconnected
-    var DIM_COLOR       = '#888888';
+    var DIM_COLOR       = '#AD7429';
 
     // Expansion: the top row keeps its collapsed layout; additional
     // details render below it. Extras are padded from the row bottom
@@ -268,7 +268,7 @@ var EthernetTab = (function() {
             if (py >= pillH - pillBLr) li = py - (pillH - pillBLr);
             var rowStart = pillLeft + li;
             var rowW = rowEndExcl - rowStart;
-            if (rowW > 0) canvas.drawRect(rowStart, pillTop + py, rowW, 1, '#ccc');
+            if (rowW > 0) canvas.drawRect(rowStart, pillTop + py, rowW, 1, '#FFAF46');
         }
 
         // Draw the top-right cluster on top of the pill — same

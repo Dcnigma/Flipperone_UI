@@ -161,7 +161,7 @@ var SubGhzChatScene = (function() {
         // Quiet: the waves faint; a message coming in: black, one by one.
         var step = waves ? Math.floor(Date.now() / 150) % 3 : -1;
         [[2, 1], [0, 2]].forEach(function(w, k) {
-            var d = w[0], h = 2 + k * 2, c = k <= step ? '#000' : '#8c8c8c';
+            var d = w[0], h = 2 + k * 2, c = k <= step ? '#000' : '#B2782B';
             canvas.drawVLine(x + 2 - k * 2, y + 1 + d, h + 1, c);
             canvas.drawVLine(x + 8 + k * 2, y + 1 + d, h + 1, c);
         });

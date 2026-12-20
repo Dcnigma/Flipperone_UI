@@ -188,10 +188,10 @@ var MenuLine = (function() {
                     var midX    = Math.floor(midBase + (midW - midTxtW) / 2);
                     // Arrow press feedback: when the scene flags this
                     // line's `arrowPressed = 'left'|'right'`, the
-                    // corresponding chevron renders in #222222 as a
+                    // corresponding chevron renders in #2B1D0A as a
                     // tap indicator.
-                    var ltColor = this.arrowPressed === 'left'  ? '#222222' : statusColor;
-                    var gtColor = this.arrowPressed === 'right' ? '#222222' : statusColor;
+                    var ltColor = this.arrowPressed === 'left'  ? '#2B1D0A' : statusColor;
+                    var gtColor = this.arrowPressed === 'right' ? '#2B1D0A' : statusColor;
                     statusFont.draw(canvas.ctx, '<',     ltX,  textY, ltColor);
                     statusFont.draw(canvas.ctx, midTxt,  midX, textY, statusColor);
                     statusFont.draw(canvas.ctx, '>',     gtX,  textY, gtColor);
@@ -206,7 +206,7 @@ var MenuLine = (function() {
                 // Spread arrows around the value while the row is
                 // highlighted (so left/right reads as adjustable);
                 // collapse to the value alone, right-aligned, when
-                // not highlighted. Arrows tap-flash in #222 via
+                // not highlighted. Arrows tap-flash in #2B1D0A via
                 // arrowPressed, same as the toggle path.
                 var gMid    = status.replace(/^<\s*/, '').replace(/\s*>$/, '');
                 var gRightX = x + this.w - STATUS_PAD_R;
@@ -218,8 +218,8 @@ var MenuLine = (function() {
                     var gGtX  = gRightX - gGtW;
                     var gMidX = gGtX - gSpacing - gMidW;
                     var gLtX  = gMidX - gSpacing - gLtW;
-                    var gLtColor = this.arrowPressed === 'left'  ? '#222222' : statusColor;
-                    var gGtColor = this.arrowPressed === 'right' ? '#222222' : statusColor;
+                    var gLtColor = this.arrowPressed === 'left'  ? '#2B1D0A' : statusColor;
+                    var gGtColor = this.arrowPressed === 'right' ? '#2B1D0A' : statusColor;
                     // Hide the left arrow at the value's low end and
                     // the right arrow at its high end — the row
                     // exposes optional atStart() / atEnd() predicates

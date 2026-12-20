@@ -1,15 +1,37 @@
 /**
  * NfcScene (Apps > Wireless > NFC): a USB NFC reader (ACS ACR122U) through
  * the server's /api/nfc stream (nfc_ctl.py). Hold a tag on the reader: its
- * type, UID, size and the records on it (text, link, Wi-Fi). Write (middle
- * button) puts a text or a link on a writable NTAG / Ultralight tag: the
- * keyboard, then OK to confirm. Save backs the whole tag up as a .bin in
- * media-box/nfc (NTAG / Ultralight, amiibo too). History (right) lists the
- * tags seen. Laid out as a card, like the Passport.
+ * type, UID, size and the records on it. Write (middle button) opens a menu
+ * of record kinds - text, link, Wi-Fi join, email/phone/SMS/location, a
+ * contact card, or an Android app - fills them on the keyboard, then OK to
+ * confirm, onto a writable NTAG / Ultralight tag. Save backs the whole tag
+ * up as a .bin in media-box/nfc (NTAG / Ultralight, amiibo too). History
+ * (right) lists the tags seen. Laid out as a card, like the Passport.
  * Own tags only: no key cracking, no copying of cards.
  */
 var NfcScene = (function() {
     var BG = '#ffab3d', BROWN = '#824704', ROW = 11;
+
+    // The kinds of record the Write menu can put on a tag. Each lists the
+    // fields to ask for (key, keyboard title); 'auth' fixes a Wi-Fi mode.
+    var WRITE_TYPES = [
+        { id: 'text',    label: 'Text note',       ask: [['value', 'Text for the tag']] },
+        { id: 'url',     label: 'Link / website',  ask: [['value', 'Link (https://...)']] },
+        { id: 'wifi',    label: 'Wi-Fi network',   auth: 'wpa2', ask: [['ssid', 'Wi-Fi name (SSID)'], ['password', 'Wi-Fi password']] },
+        { id: 'wifi',    label: 'Wi-Fi (open)',    auth: 'open', ask: [['ssid', 'Wi-Fi name (SSID)']] },
+        { id: 'email',   label: 'Email address',   ask: [['value', 'Email address']] },
+        { id: 'phone',   label: 'Phone number',    ask: [['value', 'Phone number']] },
+        { id: 'sms',     label: 'SMS number',      ask: [['value', 'SMS number']] },
+        { id: 'geo',     label: 'Location',        ask: [['value', 'Latitude, longitude']] },
+        { id: 'contact', label: 'Contact card',    ask: [['name', 'Name'], ['phone', 'Phone number']] },
+        { id: 'app',     label: 'Open an app',     ask: [['value', 'Android package name']] }
+    ];
+    function confirmLine(s) {
+        if (s.kind === 'wifi') return 'Wi-Fi: ' + (s.ssid || '(network)');
+        if (s.kind === 'contact') return 'Contact: ' + [s.name, s.phone].filter(Boolean).join(' ');
+        var pre = { url: 'Link: ', email: 'Email: ', phone: 'Phone: ', sms: 'SMS: ', geo: 'Location: ', app: 'App: ', text: 'Text: ' }[s.kind] || '';
+        return pre + (s.value || '');
+    }
 
     var ICON = Icons.fromRows([
         '..............',
@@ -60,8 +82,11 @@ var NfcScene = (function() {
         this._reader = undefined;      // undefined: starting, null: none, else its name
         this._tag = null;
         this._msg = '';
-        this._confirm = null;          // { kind, value } waiting for OK
+        this._confirm = null;          // a write spec waiting for OK
         this._writing = false;
+        this._writeMenu = false;       // choosing the kind of record to write
+        this._menuSel = 0;
+        this._menuScroll = 0;
         this._view = 'read';
         this._history = [];
         this._scroll = 0;
@@ -113,22 +138,39 @@ var NfcScene = (function() {
             .then(function(h) { self._history = h || []; repaint(); }).catch(function() {});
     };
 
+    // Write opens a menu of record kinds; picking one asks for its fields.
     NfcScene.prototype._startWrite = function() {
-        var self = this, t = this._tag;
+        var t = this._tag;
         if (!t) { this._msg = 'Hold a tag on the reader first.'; return; }
         if (!t.writable) { this._msg = 'This tag cannot be written.'; return; }
         if (typeof TextInputScreen === 'undefined') return;
-        this.sceneManager.push(new TextInputScreen({
-            displayName: 'NFC', title: 'Text or link for the tag', initialText: '',
-            onSave: function(text) {
-                text = String(text || '').trim();
-                if (!text) return;
-                var url = /^(https?:\/\/|www\.|mailto:|tel:)/i.test(text);
-                if (/^www\./i.test(text)) text = 'https://' + text;
-                self._confirm = { kind: url ? 'url' : 'text', value: text };
+        this._writeMenu = true;
+        this._menuSel = 0;
+        this._menuScroll = 0;
+        this._msg = '';
+    };
+    // Ask for each field of the chosen kind in turn, then show the confirm box.
+    NfcScene.prototype._chooseWrite = function(type) {
+        var self = this, spec = { kind: type.id };
+        if (type.auth) spec.auth = type.auth;
+        this._writeMenu = false;
+        function step(i) {
+            if (i >= type.ask.length) {
+                if (type.id === 'url' && /^www\./i.test(spec.value || '')) spec.value = 'https://' + spec.value;
+                self._confirm = spec;
                 repaint();
+                return;
             }
-        }));
+            var field = type.ask[i][0], title = type.ask[i][1];
+            self.sceneManager.push(new TextInputScreen({
+                displayName: 'NFC', title: title, initialText: spec[field] || '',
+                onSave: function(text) {
+                    spec[field] = String(text || '').trim();
+                    setTimeout(function() { step(i + 1); }, 0);   // after this keyboard pops
+                }
+            }));
+        }
+        step(0);
     };
     NfcScene.prototype._write = function() {
         var self = this, c = this._confirm;
@@ -152,6 +194,18 @@ var NfcScene = (function() {
     };
 
     NfcScene.prototype.handleInput = function(action) {
+        if (this._writeMenu) {
+            if (action === 'up' || action === 'down') {
+                var n = WRITE_TYPES.length;
+                this._menuSel = (this._menuSel + (action === 'down' ? 1 : n - 1)) % n;
+            } else if (action === 'ok' || action === 'edit') {
+                this._chooseWrite(WRITE_TYPES[this._menuSel]);
+            } else if (action === 'back' || action === 'esc' || action === 'run') {
+                this._writeMenu = false;
+            }
+            repaint();
+            return true;
+        }
         if (this._confirm) {
             if (action === 'ok' || action === 'run') this._write();
             else if (action === 'back' || action === 'esc') { this._confirm = null; this._msg = 'Not written.'; }
@@ -214,6 +268,26 @@ var NfcScene = (function() {
             return;
         }
 
+        if (this._writeMenu) {
+            var my = UI.drawAppTitle(canvas, ICON, 'Write to the tag', '');
+            var vis = 7, nt = WRITE_TYPES.length;
+            if (this._menuSel < this._menuScroll) this._menuScroll = this._menuSel;
+            if (this._menuSel >= this._menuScroll + vis) this._menuScroll = this._menuSel - vis + 1;
+            for (var mi = 0; mi < vis && this._menuScroll + mi < nt; mi++) {
+                var mIdx = this._menuScroll + mi, mty = my + 1 + mi * ROW, msel = mIdx === this._menuSel;
+                if (msel) canvas.drawRect(3, mty - 1, 250, ROW, '#000');
+                F.draw(ctx, WRITE_TYPES[mIdx].label, 10, mty, msel ? BG : '#000');
+            }
+            if (this._menuScroll + vis < nt) F.draw(ctx, 'v', 247, my + 1 + (vis - 1) * ROW, BROWN);
+            if (this._menuScroll > 0) F.draw(ctx, '^', 247, my + 1, BROWN);
+            this._writeBtn.text = 'Pick';
+            this._writeBtn.disabled = false;
+            this._writeBtn.render(canvas);
+            this._viewBtn.text = 'Cancel';
+            this._viewBtn.render(canvas);
+            return;
+        }
+
         // The card, as the Passport: picture left, details right, strip below.
         UI.drawCard(canvas, 2, 15, 253, 129);
         var PX = 16, PY = 21, PW = 60, X = 86, LV = 126, W = 160;
@@ -269,10 +343,11 @@ var NfcScene = (function() {
             canvas.drawRect(bx, by, bw, bh, '#000');
             canvas.drawRect(bx + 2, by + 2, bw - 4, bh - 4, BG);
             B.draw(ctx, 'Write to this tag?', bx + 8, by + 4, '#000');
-            F.draw(ctx, (c.kind === 'url' ? 'Link: ' : 'Text: ') + fit(c.value, 180), bx + 8, by + 21, '#000');
+            F.draw(ctx, fit(confirmLine(c), 220), bx + 8, by + 21, '#000');
             F.draw(ctx, 'OK writes it, Back cancels.', bx + 8, by + 36, BROWN);
         }
 
+        this._writeBtn.text = 'Write';
         this._writeBtn.disabled = !t || !t.writable || this._writing;
         this._writeBtn.render(canvas);
         this._saveBtn.disabled = !t || !t.pages || this._saving;

@@ -164,7 +164,7 @@ var AppSwitcherScene = (function() {
     var TITLE_BAR_H_DEFAULT = 14;
     var TITLE_BAR_H_BY_POSITION = {};
     TITLE_BAR_H_BY_POSITION[ 0] = 16;
-    var TITLE_BAR_BG_DEFAULT = '#6E6E6E';
+    var TITLE_BAR_BG_DEFAULT = '#8C5E22';
     var TITLE_BAR_BG_BY_POSITION = {};
     TITLE_BAR_BG_BY_POSITION[ 0] = '#000';      // focused
     // -1, +1, -2 render as tabs (white card via the TAB_CONFIG
@@ -194,9 +194,9 @@ var AppSwitcherScene = (function() {
     //   slot ABOVE focused (+1)      → omit the BOTTOM stroke.
     // `color` drives both the label and the stroke; deeper slots
     // get progressively lighter shades.
-    TAB_CONFIG[-2] = { openEdge: 'top',    labelDx: 0, labelDy: 0, color: '#A7A7A7' };
-    TAB_CONFIG[-1] = { openEdge: 'top',    labelDx: 1, labelDy: 0, color: '#666666' };
-    TAB_CONFIG[ 1] = { openEdge: 'bottom', labelDx: 0, labelDy: 1, color: '#666666' };
+    TAB_CONFIG[-2] = { openEdge: 'top',    labelDx: 0, labelDy: 0, color: '#D58F33' };
+    TAB_CONFIG[-1] = { openEdge: 'top',    labelDx: 1, labelDy: 0, color: '#82571F' };
+    TAB_CONFIG[ 1] = { openEdge: 'bottom', labelDx: 0, labelDy: 1, color: '#82571F' };
 
     function now() {
         return (typeof performance !== 'undefined' && performance.now)
@@ -722,7 +722,7 @@ var AppSwitcherScene = (function() {
             } else if (TAB_CONFIG[slot]) {
                 // Tab(slot).
                 var dragTabCfg = TAB_CONFIG[slot];
-                var dragTabColor = dragTabCfg.color || '#666666';
+                var dragTabColor = dragTabCfg.color || '#82571F';
                 if (card.name) {
                     var dragLabelDy = dragTabCfg.labelDy + (isWrapHint ? 1 : 0);
                     HaxrcorpFont16.draw(canvas.ctx, card.name,
@@ -780,7 +780,7 @@ var AppSwitcherScene = (function() {
         // white and the stroke to gray.
         if (focusedAlpha > 0.001) {
             var fBg     = lerpColor('#000000', '#ffab3d', posClamped);
-            var fStroke = lerpColor('#000000', '#666666', posClamped);
+            var fStroke = lerpColor('#000000', '#82571F', posClamped);
             ctx.save();
             ctx.globalAlpha = ctx.globalAlpha * focusedAlpha;
             drawTitleBar(canvas, state, card.name, fBg, 16, card.icon, 1);
@@ -794,7 +794,7 @@ var AppSwitcherScene = (function() {
         var tabCfg = TAB_CONFIG[card.position]
             || (card.animFrom !== null ? TAB_CONFIG[card.animFrom] : null);
         if (tabAlpha > 0.001 && tabCfg) {
-            var tabColor = tabCfg.color || '#666666';
+            var tabColor = tabCfg.color || '#82571F';
             ctx.save();
             ctx.globalAlpha = ctx.globalAlpha * tabAlpha;
             if (card.name) {
@@ -1879,7 +1879,7 @@ var AppSwitcherScene = (function() {
             HaxrcorpFont16.draw(canvas.ctx, msg,
                 Math.floor((canvas.w - w) / 2),
                 Math.floor((canvas.h - 7) / 2),
-                '#6E6E6E');
+                '#8C5E22');
             return;
         }
 
