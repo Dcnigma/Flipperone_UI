@@ -26,7 +26,7 @@ Flipper One UI or the Kali desktop.
 | ![Settings > Dolphin](docs/screenshots/dolphin_settings.png) | ![SSH](docs/screenshots/ssh.png) |
 | Settings > Dolphin | Network > SSH: on or off, where to log in |
 | ![Passport](docs/screenshots/passport.png) | ![Sub-GHz chat](docs/screenshots/subghz_chat.png) |
-| Settings > Passport: level, XP and mood | Sub-GHz > Chat with a Flipper Zero on 433.92 MHz |
+| Settings > Passport: the dolphin's card, its face shows the mood | Sub-GHz > Chat with a Flipper Zero on 433.92 MHz |
 | ![Waterfall 433 MHz](docs/screenshots/waterfall_433.png) | ![Signal test](docs/screenshots/signal_test.png) |
 | Sub-GHz > Waterfall 433 MHz: a Flipper Zero sending on 433.92 | Sub-GHz > Signal test: strength of every burst, for range and antennas |
 | ![Alerts](docs/screenshots/alerts.png) | ![The dolphin heard it](docs/screenshots/alert_dolphin.png) |
