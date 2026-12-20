@@ -50,6 +50,11 @@ var NfcScene = (function() {
         '..............'
     ]);
 
+    // 5x7 navigation arrows (from Figma Icons/Navigation/7px_arrow-*), drawn
+    // in a theme colour to show the list scrolls further up / down.
+    var ARROW_UP   = { w: 5, h: 7, d: [4, 14, 21, 4, 4, 4, 4] };
+    var ARROW_DOWN = { w: 5, h: 7, d: [4, 4, 4, 4, 21, 14, 4] };
+
     function repaint() { if (window.requestRender) window.requestRender(); }
     function fit(t, w) {
         var F = HaxrcorpFont16;
@@ -140,6 +145,8 @@ var NfcScene = (function() {
 
     // Write opens a menu of record kinds; picking one asks for its fields.
     NfcScene.prototype._startWrite = function() {
+        if (this._reader === null) { this._msg = 'Connect the USB NFC reader (ACR122U) first.'; return; }
+        if (this._reader === undefined) { this._msg = 'The reader is still starting up...'; return; }
         var t = this._tag;
         if (!t) { this._msg = 'Hold a tag on the reader first.'; return; }
         if (!t.writable) { this._msg = 'This tag cannot be written.'; return; }
@@ -232,6 +239,36 @@ var NfcScene = (function() {
         return true;
     };
 
+    // Touchscreen: pick a write-menu row, page it with the arrows, confirm a write.
+    NfcScene.prototype.handleTap = function(x, y) {
+        if (this._writeMenu) {
+            var g = this._menuGeom;
+            if (g) {
+                var maxScroll = Math.max(0, g.n - g.vis);
+                if (x >= g.x + g.w) {                       // right gutter: the scroll arrows
+                    if (y < g.top + g.vis * g.step / 2) this._menuScroll = Math.max(0, this._menuScroll - 1);
+                    else this._menuScroll = Math.min(maxScroll, this._menuScroll + 1);
+                    this._menuSel = Math.max(this._menuScroll, Math.min(this._menuScroll + g.vis - 1, this._menuSel));
+                    repaint(); return true;
+                }
+                for (var i = 0; i < g.vis; i++) {           // a menu row
+                    var idx = this._menuScroll + i, ry = g.top + i * g.step;
+                    if (idx < g.n && x >= g.x && x <= g.x + g.w && y >= ry && y < ry + g.rowH) {
+                        this._menuSel = idx; this._chooseWrite(WRITE_TYPES[idx]); return true;
+                    }
+                }
+            }
+            return true;
+        }
+        if (this._confirm) {                                // tap the box to write, outside to cancel
+            if (x >= 10 && x <= 246 && y >= 44 && y <= 102) this._write();
+            else { this._confirm = null; this._msg = 'Not written.'; repaint(); }
+            return true;
+        }
+        if (this._view === 'read' && !this._writing) { this._startWrite(); return true; }
+        return true;
+    };
+
     // The big picture in the card: a tag with waves (they move while waiting).
     function bigTag(canvas, x, y, tick, moving) {
         canvas.drawRoundFrame(x + 10, y + 8, 26, 40, 3, '#000');
@@ -270,16 +307,20 @@ var NfcScene = (function() {
 
         if (this._writeMenu) {
             var my = UI.drawAppTitle(canvas, ICON, 'Write to the tag', '');
-            var vis = 7, nt = WRITE_TYPES.length;
+            var nt = WRITE_TYPES.length, vis = 6, mrowH = 14, mstep = 15;
+            var mlistX = 4, mlistW = 238, marrowX = 247, mtop = my + 2;
+            this._menuGeom = { top: mtop, step: mstep, rowH: mrowH, x: mlistX, w: mlistW, vis: vis, arrowX: marrowX, n: nt };
             if (this._menuSel < this._menuScroll) this._menuScroll = this._menuSel;
             if (this._menuSel >= this._menuScroll + vis) this._menuScroll = this._menuSel - vis + 1;
             for (var mi = 0; mi < vis && this._menuScroll + mi < nt; mi++) {
-                var mIdx = this._menuScroll + mi, mty = my + 1 + mi * ROW, msel = mIdx === this._menuSel;
-                if (msel) canvas.drawRect(3, mty - 1, 250, ROW, '#000');
-                F.draw(ctx, WRITE_TYPES[mIdx].label, 10, mty, msel ? BG : '#000');
+                var mIdx = this._menuScroll + mi, mty = mtop + mi * mstep, msel = mIdx === this._menuSel;
+                UI.selectorRow(canvas, mlistX, mty, mlistW, WRITE_TYPES[mIdx].label, '',
+                    { focused: msel, drill: true, h: mrowH });
             }
-            if (this._menuScroll + vis < nt) F.draw(ctx, 'v', 247, my + 1 + (vis - 1) * ROW, BROWN);
-            if (this._menuScroll > 0) F.draw(ctx, '^', 247, my + 1, BROWN);
+            // 7px arrows show there are more options above / below.
+            var mlistBottom = mtop + (vis - 1) * mstep + mrowH;
+            if (this._menuScroll > 0) canvas.drawIcon(ARROW_UP, marrowX, mtop + 4, BROWN);
+            if (this._menuScroll + vis < nt) canvas.drawIcon(ARROW_DOWN, marrowX, mlistBottom - 11, BROWN);
             this._writeBtn.text = 'Pick';
             this._writeBtn.disabled = false;
             this._writeBtn.render(canvas);
@@ -348,7 +389,8 @@ var NfcScene = (function() {
         }
 
         this._writeBtn.text = 'Write';
-        this._writeBtn.disabled = !t || !t.writable || this._writing;
+        // Left pressable so it can explain what's missing (reader / tag / writable).
+        this._writeBtn.disabled = this._writing;
         this._writeBtn.render(canvas);
         this._saveBtn.disabled = !t || !t.pages || this._saving;
         this._saveBtn.render(canvas);

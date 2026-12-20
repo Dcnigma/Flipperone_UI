@@ -41,6 +41,8 @@ Flipper One UI or the Kali desktop.
 | Bluetooth > Wall of Flippers: Flipper Zeros nearby and Bluetooth attacks | GPS > Satellites: sky map, satellites used and in view |
 | ![NFC](docs/screenshots/nfc.png) | ![NFC with a tag](docs/screenshots/nfc_tag.png) |
 | NFC: a USB ACR122U reader, waiting for a tag | NFC: an amiibo on the reader, named by amiiboapi.org, saved as a backup |
+| ![NFC write menu](docs/screenshots/nfc_write.png) | |
+| NFC: write a text, link, Wi-Fi, contact and more to a tag | |
 
 Screenshots are the 256 x 144 screen at 4x, taken in headless Chromium.
 
