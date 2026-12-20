@@ -331,6 +331,43 @@ var UI = (function() {
     // The grey title bar of an app screen, right under the status bar
     // (as Nmap and Internet radio draw it): the app's icon, its name in
     // Born2bSportyV2Medium, and optionally a short status on the right.
+    // ── The card (Passport, NFC): cut corners, a notch in each side, a
+    // double line and two slots on the left, like the Flipper Zero's
+    // passport. drawCardStrip: the dotted strip that thickens to the right.
+    function cardSeg(canvas, x0, y0, x1, y1, c) {
+        var dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, e = dx + dy;
+        for (;;) {
+            canvas.drawRect(x0, y0, 1, 1, c);
+            if (x0 === x1 && y0 === y1) return;
+            var e2 = 2 * e;
+            if (e2 >= dy) { e += dy; x0 += sx; }
+            if (e2 <= dx) { e += dx; y0 += sy; }
+        }
+    }
+    function cardShape(L, T, R, B, i) {
+        var c = 5 - Math.min(i, 2), n = 4, a = 26, b = 30;
+        return [[L + c + i, T + i], [R - c - i, T + i], [R - i, T + c + i], [R - i, T + a], [R - n - i, T + b],
+                [R - n - i, B - b], [R - i, B - a], [R - i, B - c - i], [R - c - i, B - i], [L + c + i, B - i],
+                [L + i, B - c - i], [L + i, B - a], [L + n + i, B - b], [L + n + i, T + b], [L + i, T + a], [L + i, T + c + i]];
+    }
+    function drawCard(canvas, L, T, R, B) {
+        [[0, '#000'], [1, '#000'], [3, '#824704']].forEach(function(l) {
+            var pts = cardShape(L, T, R, B, l[0]);
+            for (var i = 0; i < pts.length; i++) {
+                var a = pts[i], b = pts[(i + 1) % pts.length];
+                cardSeg(canvas, a[0], a[1], b[0], b[1], l[1]);
+            }
+        });
+        [T + 36, B - 52].forEach(function(y) { canvas.drawRoundFrame(L + 7, y, 5, 16, 2, '#000'); });
+    }
+    function drawCardStrip(canvas, x, y, w) {
+        for (var dx = 0; dx < w; dx++) {
+            for (var dy = 0; dy < 5; dy++) {
+                if ((dx + dy) % 2 === 0 && dx > dy * w / 7) canvas.drawRect(x + dx, y + dy, 1, 1, '#000');
+            }
+        }
+    }
+
     // Returns the y where the app's own content starts.
     var APP_TITLE_H = 16;
     function drawAppTitle(canvas, icon, title, right) {
@@ -1441,6 +1478,8 @@ var UI = (function() {
         STATUS_BAR_H:   STATUS_BAR_H,
         drawAppTitle:   drawAppTitle,
         APP_TITLE_H:    APP_TITLE_H,
+        drawCard:       drawCard,
+        drawCardStrip:  drawCardStrip,
         ITEM_H:         ITEM_H,
         PAD_LEFT:       PAD_LEFT
     };

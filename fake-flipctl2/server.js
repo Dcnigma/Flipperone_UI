@@ -3975,6 +3975,82 @@ function stopLink() {
     if (child) { try { child.stdin.end(); } catch (e) {} child.kill('SIGTERM'); }
 }
 
+// ── NFC (nfc_ctl.py): a USB reader (ACR122U) through pcscd ───────
+// Runs while the NFC screen has its stream open. Tags seen go to the
+// screen and into a short history (/var/lib/flipper-ui/nfc.json, the last
+// 30, newest first); a write request goes to the helper's stdin.
+var NFC_CTL = path.join(__dirname, 'nfc_ctl.py');
+var NFC_FILE = '/var/lib/flipper-ui/nfc.json';
+var nfcClients = new Set(), nfcChild = null, nfcLast = null, nfcReader = null;
+var nfcHistory = [];
+var NFC_DIR = process.env.NFC_DIR || path.join(MEDIA_BASE, 'nfc');
+// A dump from nfc_ctl.py as <name>_<UID>.bin in media-box/nfc (a backup of
+// the user's own tag; amiibo tools read this format), owned by the user.
+function nfcSaveDump(d) {
+    try {
+        var fig = nfcLast && nfcLast.uid === d.uid && nfcLast.figure && nfcLast.figure.name;
+        var stem = String(fig || d.kind || 'tag').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '') + '_' + d.uid;
+        fs.mkdirSync(NFC_DIR, { recursive: true });
+        var name = stem + '.bin';
+        for (var k = 2; fs.existsSync(path.join(NFC_DIR, name)); k++) name = stem + '-' + k + '.bin';
+        fs.writeFileSync(path.join(NFC_DIR, name), Buffer.from(d.hex, 'hex'));
+        try {
+            var own = fs.statSync('/home/' + MEDIA_USER);
+            fs.chownSync(NFC_DIR, own.uid, own.gid);
+            fs.chownSync(path.join(NFC_DIR, name), own.uid, own.gid);
+        } catch (e) {}
+        return { type: 'saved', ok: true, name: name, bytes: d.hex.length / 2 };
+    } catch (e) { return { type: 'saved', ok: false, text: 'Could not save: ' + e.message }; }
+}
+try { nfcHistory = JSON.parse(fs.readFileSync(NFC_FILE, 'utf8')); } catch (e) {}
+function nfcSend(line) { nfcClients.forEach(function(res) { res.write('data: ' + line + '\n\n'); }); }
+function nfcRemember(t) {
+    var first = !nfcHistory.some(function(h) { return h.uid === t.uid; });
+    nfcHistory = nfcHistory.filter(function(h) { return h.uid !== t.uid; });
+    nfcHistory.unshift({ uid: t.uid, kind: t.kind, at: Date.now(),
+                         text: t.records && t.records[0] ? t.records[0].kind + ': ' + t.records[0].text : '' });
+    nfcHistory = nfcHistory.slice(0, 30);
+    try { fs.writeFileSync(NFC_FILE, JSON.stringify(nfcHistory)); } catch (e) {}
+    return first;
+}
+function startNfc() {
+    if (nfcChild || !nfcClients.size) return;
+    var child = nfcChild = spawn('python3', ['-u', NFC_CTL], { stdio: ['pipe', 'pipe', 'pipe'] });
+    var rest = '';
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', function(chunk) {
+        var lines = (rest + chunk).split('\n');
+        rest = lines.pop();
+        lines.forEach(function(line) {
+            line = line.trim();
+            if (!line) return;
+            var d;
+            try { d = JSON.parse(line); } catch (e) { return; }
+            if (d.type === 'tag' && d.uid) { d.first = nfcRemember(d); nfcLast = d; }
+            if (d.type === 'dump') d = d.ok ? nfcSaveDump(d) : { type: 'saved', ok: false, text: d.text };
+            if (d.type === 'amiibo' && d.name) {
+                if (nfcLast && nfcLast.uid === d.uid) nfcLast.figure = d;
+                nfcHistory.forEach(function(h) { if (h.uid === d.uid) h.text = 'amiibo: ' + d.name; });
+                try { fs.writeFileSync(NFC_FILE, JSON.stringify(nfcHistory)); } catch (e) {}
+            }
+            if (d.type === 'removed') nfcLast = null;
+            if (d.type === 'reader') nfcReader = d.name;
+            if (d.type === 'noreader') { nfcReader = null; nfcLast = null; }
+            nfcSend(JSON.stringify(d));
+        });
+    });
+    child.stderr.on('data', function(d) { console.log('[nfc] ' + String(d).trim().slice(0, 300)); });
+    child.stdin.on('error', function() {});
+    function ended() { if (nfcChild === child) { nfcChild = null; nfcLast = null; nfcReader = null; } }
+    child.on('exit', ended);
+    child.on('error', ended);
+}
+function stopNfc() {
+    var child = nfcChild;
+    nfcChild = null; nfcLast = null; nfcReader = null;
+    if (child) { try { child.stdin.end(); } catch (e) {} child.kill('SIGTERM'); }
+}
+
 // ── Remote: send a saved .sub (subghz_ctl.py send) ──────────────
 // The saved files with what Remote needs: frequency, preset, length,
 // and whether this Flipper may send it (the EU 433 MHz band, AM only).
@@ -6502,6 +6578,53 @@ var server = http.createServer(function(req, res) {
             if (ok) linkChild.stdin.write(JSON.stringify({ send: text }) + '\n');
             res.writeHead(200, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify(ok ? { success: true } : { success: false, error: linkChild ? 'Nothing to send' : 'Link not open' }));
+        });
+        return;
+    }
+    // ── /api/nfc ── GET stream (SSE) while the NFC screen is open;
+    // GET /api/nfc/history; POST /api/nfc/write { kind: text|url, value }
+    if (req.url === '/api/nfc' && req.method === 'GET') {
+        res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', 'Connection': 'keep-alive' });
+        res.write('\n');
+        nfcClients.add(res);
+        if (nfcReader) res.write('data: ' + JSON.stringify({ type: 'reader', name: nfcReader }) + '\n\n');
+        if (nfcLast) res.write('data: ' + JSON.stringify(nfcLast) + '\n\n');
+        req.on('close', function() {
+            nfcClients.delete(res);
+            if (!nfcClients.size) stopNfc();
+        });
+        startNfc();
+        return;
+    }
+    // the amber picture of an amiibo figure, kept by nfc_ctl.py
+    var amiiboPic = /^\/api\/nfc\/amiibo\/([0-9A-F]{16})\.png$/.exec(req.url);
+    if (amiiboPic && req.method === 'GET') {
+        fs.readFile('/var/lib/flipper-ui/amiibo/' + amiiboPic[1] + '.png', function(err, buf) {
+            if (err) { res.writeHead(404); res.end(); return; }
+            res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'max-age=86400' });
+            res.end(buf);
+        });
+        return;
+    }
+    if (req.url === '/api/nfc/history' && req.method === 'GET') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(nfcHistory));
+        return;
+    }
+    if (req.url === '/api/nfc/dump' && req.method === 'POST') {
+        if (nfcChild) nfcChild.stdin.write('{"dump":true}\n');
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(nfcChild ? { success: true } : { success: false, error: 'NFC not open' }));
+        return;
+    }
+    if (req.url === '/api/nfc/write' && req.method === 'POST') {
+        readJsonBody(req, function(err, data) {
+            data = data || {};
+            var value = String(data.value || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 700);
+            var ok = !!nfcChild && value.length > 0;
+            if (ok) nfcChild.stdin.write(JSON.stringify({ write: { kind: data.kind === 'url' ? 'url' : 'text', value: value } }) + '\n');
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify(ok ? { success: true } : { success: false, error: nfcChild ? 'Nothing to write' : 'NFC not open' }));
         });
         return;
     }

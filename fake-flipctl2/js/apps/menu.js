@@ -320,6 +320,9 @@ var MenuScene = (function() {
             'Wireless link':   { factory:      ConnectDeviceScene.before('nrf24', function(sm) { return new Nrf24LinkScene(sm); }, true),
                                  icon:         Nrf24LinkScene.ICON,
                                  iconAnimated: null },
+            'NFC':             { factory:      function(sm) { return new NfcScene(sm); },
+                                 icon:         NfcScene.ICON,
+                                 iconAnimated: null },
             '2.4 GHz scanner': { factory:      ConnectDeviceScene.before('nrf24', function(sm) { return new Nrf24Scene(sm); }, true),
                                  icon:         Nrf24Scene.ICON,
                                  iconAnimated: null },
@@ -381,7 +384,7 @@ var MenuScene = (function() {
                                      ? Icons.media : null,
                                  iconAnimated: null }
         };
-        var order = ['Internet radio', 'Spectrum (Wi-Spy)', 'Sub-GHz', 'Sensors', '2.4 GHz scanner', 'Wi-Fi channel', 'Wireless link', 'Wardriving', 'Satellites', 'Nmap', 'Network traffic', 'Network bridge', 'Wi-Fi monitor', 'Bluetooth', 'Flipper remote', 'Wall of Flippers', 'Camera', 'Voice recorder', 'Walkie Talkie', 'TV Media Box', 'Serial terminal', 'Marauder'];
+        var order = ['Internet radio', 'Spectrum (Wi-Spy)', 'Sub-GHz', 'Sensors', '2.4 GHz scanner', 'Wi-Fi channel', 'Wireless link', 'NFC', 'Wardriving', 'Satellites', 'Nmap', 'Network traffic', 'Network bridge', 'Wi-Fi monitor', 'Bluetooth', 'Flipper remote', 'Wall of Flippers', 'Camera', 'Voice recorder', 'Walkie Talkie', 'TV Media Box', 'Serial terminal', 'Marauder'];
         // With the TV Media Box target active, that app lives in the
         // main menu's first slot — drop it from Apps to avoid showing
         // it twice.
@@ -395,11 +398,12 @@ var MenuScene = (function() {
             ['Wi-Fi',    ['Wi-Fi monitor', 'Wi-Fi channel', 'Marauder']],
             ['Bluetooth', ['Bluetooth', 'Wall of Flippers']],
             ['Wireless', ['Sub-GHz', 'Sensors', '2.4 GHz scanner', 'Spectrum (Wi-Spy)', 'Wireless link']],
+            ['NFC',      ['NFC']],
             ['GPS',      ['Wardriving', 'Satellites']],
             ['Media',    ['Internet radio', 'Camera', 'Voice recorder', 'Walkie Talkie', 'TV Media Box']],
             ['Tools',    ['Flipper remote', 'Serial terminal']]
         ];
-        var ICONS = { 'Network': Icons.network, 'Wi-Fi': Icons.wifi, 'Bluetooth': BluetoothScene.ICON, 'Wireless': SubGhzScene.ICON,
+        var ICONS = { 'Network': Icons.network, 'Wi-Fi': Icons.wifi, 'Bluetooth': BluetoothScene.ICON, 'Wireless': SubGhzScene.ICON, 'NFC': NfcScene.ICON,
                       'GPS': SatellitesScene.ICON, 'Media': Icons.media, 'Tools': SerialTerminalScene.ICON };
 
         function group(title, names) {

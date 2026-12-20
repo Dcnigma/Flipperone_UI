@@ -35,6 +35,8 @@ Flipper One UI or the Kali desktop.
 | 2.4 GHz scanner (nRF24): busy channels, Bluetooth marks, waterfall | Wi-Fi channel: the quietest of 1, 6 and 11 |
 | ![Wall of Flippers](docs/screenshots/wall_of_flippers.png) | ![Satellites](docs/screenshots/satellites.png) |
 | Bluetooth > Wall of Flippers: Flipper Zeros nearby and Bluetooth attacks | GPS > Satellites: sky map, satellites used and in view |
+| ![NFC](docs/screenshots/nfc.png) | ![NFC with a tag](docs/screenshots/nfc_tag.png) |
+| NFC: a USB ACR122U reader, waiting for a tag | NFC: an amiibo on the reader, named by amiiboapi.org, saved as a backup |
 
 Screenshots are the 256 x 144 screen at 4x, taken in headless Chromium.
 
@@ -133,6 +135,7 @@ screen a sad dolphin rests on the floor of the jar. Kept in
 | Wireless | Wireless link (nRF24 chat with a second nRF24 on an ESP32, sketch in pi4/esp32/flipper_link: channel 76, 250 kbps, delivered ticks, Range test with pings), Sensors (CC1101: weather stations and thermometers nearby as tiles, 24 h graph, names, can keep listening in the background; Sub-GHz goes first), 2.4 GHz scanner (nRF24L01+: how busy each channel 2400-2525 MHz is, Wi-Fi channel ruler, waterfall), Sub-GHz (CC1101, receive only: Read decodes remotes and sensors with rtl_433 and saves them, named on the on-screen keyboard and renamable, as Flipper Zero .sub files in media-box/subghz, Frequency analyzer, Waterfall 433 MHz: 433.0-434.8 MHz as a spectrum and waterfall, Signal test: range and antenna test, receive (strength per burst, 60 s graph) or send a Princeton test signal every 2 s for a Flipper Zero to read; Chat: with Flipper Zeros running "subghz chat 433920000" (their GFSK 9.99 kb packets, as FlipperOne); Remote: sends a saved signal once, only in the EU 433.05-434.79 MHz band at about 3 mW, AM only, max 5 s; Alerts: the dolphin says so when a watched saved signal is received again; one receiver shared with Sensors that hops between the frequencies of the ticked signals, any AM signal the CC1101 receives), Spectrum (Wi-Spy) |
 | GPS | Wardriving, Satellites |
 | Media | Internet radio, Camera, Voice recorder, Walkie Talkie, TV Media Box |
+| NFC | NFC (a USB ACS ACR122U through pcscd and python3-pyscard: reads any 13.56 MHz tag's type and UID, for NTAG/Ultralight also the size and the text, link or Wi-Fi name on it; writes a text or link to your own writable NTAG/Ultralight tags after an OK; a Nintendo amiibo shows its name, series, game and picture from amiiboapi.org (looked up once, kept on the Pi); Save backs an NTAG / Ultralight tag up as a .bin in media-box/nfc; history of the last 30 tags. MIFARE Classic: UID and type only, no key cracking or copying) |
 | Tools | Flipper remote (a Flipper Zero on USB: its screen and buttons), Serial terminal (USB serial devices; ESP32 firmware: Marauder, your own `.bin` files from `~/Firmware`, backups) |
 
 **Dolphin** - the advisor from Flipper One's Figma design: a talking dolphin

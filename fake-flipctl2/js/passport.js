@@ -50,41 +50,6 @@ var PassportScene = (function() {
     faces.onload = function() { S.repaint(); };
     faces.src = 'assets/passport/moods.png';
 
-    function px(canvas, x, y, c) { canvas.drawRect(x, y, 1, 1, c); }
-    function seg(canvas, x0, y0, x1, y1, c) {
-        var dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, e = dx + dy;
-        for (;;) {
-            px(canvas, x0, y0, c);
-            if (x0 === x1 && y0 === y1) return;
-            var e2 = 2 * e;
-            if (e2 >= dy) { e += dy; x0 += sx; }
-            if (e2 <= dx) { e += dx; y0 += sy; }
-        }
-    }
-    function poly(canvas, pts, c) {
-        for (var i = 0; i < pts.length; i++) {
-            var a = pts[i], b = pts[(i + 1) % pts.length];
-            seg(canvas, a[0], a[1], b[0], b[1], c);
-        }
-    }
-    // The card: cut corners and a notch in each side, like the Flipper Zero
-    // passport; i moves every edge inwards (for the double line).
-    function cardShape(L, T, R, B, i) {
-        var c = 5 - Math.min(i, 2), n = 4, a = 26, b = 30;
-        return [[L + c + i, T + i], [R - c - i, T + i], [R - i, T + c + i], [R - i, T + a], [R - n - i, T + b],
-                [R - n - i, B - b], [R - i, B - a], [R - i, B - c - i], [R - c - i, B - i], [L + c + i, B - i],
-                [L + i, B - c - i], [L + i, B - a], [L + n + i, B - b], [L + n + i, T + b], [L + i, T + a], [L + i, T + c + i]];
-    }
-    function card(canvas, L, T, R, B) {
-        poly(canvas, cardShape(L, T, R, B, 0), '#000');
-        poly(canvas, cardShape(L, T, R, B, 1), '#000');
-        poly(canvas, cardShape(L, T, R, B, 3), '#824704');
-        // two slots on the left side, as on the Flipper Zero card
-        [T + 36, B - 52].forEach(function(y) {
-            canvas.drawRoundFrame(L + 7, y, 5, 16, 2, '#000');
-        });
-    }
-
     function PassportScene(sceneManager) {
         this.sceneManager = sceneManager;
         this.displayName = 'Passport';
@@ -147,7 +112,7 @@ var PassportScene = (function() {
     PassportScene.prototype._card = function(canvas, s) {
         var ctx = canvas.ctx, F = HaxrcorpFont16, B = Born2bSportyV2Medium;
         var L = 2, T = 15, R = 253, BOT = 129;
-        card(canvas, L, T, R, BOT);
+        UI.drawCard(canvas, L, T, R, BOT);
 
         // Portrait: the mood's face; petting: the happy one, hopping.
         var jumping = Date.now() < this._jump;
@@ -194,13 +159,9 @@ var PassportScene = (function() {
         });
         lines.slice(0, 2).forEach(function(t, j) { F.draw(ctx, t, X, 86 + j * 10, '#824704'); });
         // PASSPORT bottom left, the strip from it to the right side
-        var PL = 16, SX = PL + B.textWidth('PASSPORT') + 8, SW = 243 - SX;
+        var PL = 16, SX = PL + B.textWidth('PASSPORT') + 8;
         B.draw(ctx, 'PASSPORT', PL, 106, '#000');
-        for (var dx = 0; dx < SW; dx++) {
-            for (var dy = 0; dy < 5; dy++) {
-                if ((dx + dy) % 2 === 0 && dx > dy * SW / 7) px(canvas, SX + dx, 110 + dy, '#000');
-            }
-        }
+        UI.drawCardStrip(canvas, SX, 110, 243 - SX);
     };
 
     PassportScene.prototype.render = function(canvas) {
