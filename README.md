@@ -18,7 +18,7 @@ Flipper One UI or the Kali desktop.
 | ![Main menu](docs/screenshots/menu.png) | ![Boot menu](docs/screenshots/boot_menu.png) |
 | Main menu | Boot menu: Kali desktop, Flipper One UI, Router and the other systems |
 | ![Apps](docs/screenshots/apps.png) | ![Wireless apps](docs/screenshots/wireless.png) |
-| Apps, by group | Wireless: Sub-GHz, Sensors, 2.4 GHz scanner, Wi-Fi channel, Wireless link and more |
+| Apps, by group | Wireless: Sub-GHz, Sensors, 2.4 GHz scanner, Spectrum, Wireless link |
 | ![Nmap](docs/screenshots/nmap.png) | ![Internet radio](docs/screenshots/radio.png) |
 | Nmap | Internet radio |
 | ![Settings > Dolphin](docs/screenshots/dolphin_settings.png) | ![SSH](docs/screenshots/ssh.png) |
@@ -31,6 +31,8 @@ Flipper One UI or the Kali desktop.
 | Sub-GHz > Alerts: hopping between 315 and 433.92 MHz | A watched signal came by: the dolphin counts |
 | ![2.4 GHz scanner](docs/screenshots/scanner_24ghz.png) | ![Wi-Fi channel](docs/screenshots/wifi_channel.png) |
 | 2.4 GHz scanner (nRF24): busy channels, Bluetooth marks, waterfall | Wi-Fi channel: the quietest of 1, 6 and 11 |
+| ![Wall of Flippers](docs/screenshots/wall_of_flippers.png) | ![Satellites](docs/screenshots/satellites.png) |
+| Bluetooth > Wall of Flippers: Flipper Zeros nearby and Bluetooth attacks | GPS > Satellites: sky map, satellites used and in view |
 
 Screenshots are the 256 x 144 screen at 4x, taken in headless Chromium.
 
@@ -124,10 +126,12 @@ screen a sad dolphin rests on the floor of the jar. Kept in
 | Group | Apps |
 |---|---|
 | Network | Nmap, Network traffic, Network bridge |
-| Wireless | Wireless link (nRF24 chat with a second nRF24 on an ESP32, sketch in pi4/esp32/flipper_link: channel 76, 250 kbps, delivered ticks, Range test with pings), Wi-Fi channel (nRF24 for a minute plus the networks around: which of channels 1, 6 and 11 is quietest, and whether to move your own network), Sensors (CC1101: weather stations and thermometers nearby as tiles, 24 h graph, names, can keep listening in the background; Sub-GHz goes first), 2.4 GHz scanner (nRF24L01+: how busy each channel 2400-2525 MHz is, Wi-Fi channel ruler, waterfall), Sub-GHz (CC1101, receive only: Read decodes remotes and sensors with rtl_433 and saves them, named on the on-screen keyboard and renamable, as Flipper Zero .sub files in media-box/subghz, Frequency analyzer, Waterfall 433 MHz: 433.0-434.8 MHz as a spectrum and waterfall, Signal test: range and antenna test, receive (strength per burst, 60 s graph) or send a Princeton test signal every 2 s for a Flipper Zero to read; Chat: with Flipper Zeros running "subghz chat 433920000" (their GFSK 9.99 kb packets, as FlipperOne); Remote: sends a saved signal once, only in the EU 433.05-434.79 MHz band at about 3 mW, AM only, max 5 s; Alerts: the dolphin says so when a watched saved signal is received again; one receiver shared with Sensors that hops between the frequencies of the ticked signals, any AM signal the CC1101 receives), Wi-Fi monitor, Bluetooth, Marauder (ESP32 on USB: Wi-Fi and Bluetooth scans, channel map), Spectrum (Wi-Spy), Wall of Flippers, Flipper remote |
+| Wi-Fi | Wi-Fi monitor, Wi-Fi channel (nRF24 for a minute plus the networks around: which of channels 1, 6 and 11 is quietest, and whether to move your own network), Marauder (ESP32 on USB: Wi-Fi and Bluetooth scans, channel map) |
+| Bluetooth | Bluetooth, Wall of Flippers |
+| Wireless | Wireless link (nRF24 chat with a second nRF24 on an ESP32, sketch in pi4/esp32/flipper_link: channel 76, 250 kbps, delivered ticks, Range test with pings), Sensors (CC1101: weather stations and thermometers nearby as tiles, 24 h graph, names, can keep listening in the background; Sub-GHz goes first), 2.4 GHz scanner (nRF24L01+: how busy each channel 2400-2525 MHz is, Wi-Fi channel ruler, waterfall), Sub-GHz (CC1101, receive only: Read decodes remotes and sensors with rtl_433 and saves them, named on the on-screen keyboard and renamable, as Flipper Zero .sub files in media-box/subghz, Frequency analyzer, Waterfall 433 MHz: 433.0-434.8 MHz as a spectrum and waterfall, Signal test: range and antenna test, receive (strength per burst, 60 s graph) or send a Princeton test signal every 2 s for a Flipper Zero to read; Chat: with Flipper Zeros running "subghz chat 433920000" (their GFSK 9.99 kb packets, as FlipperOne); Remote: sends a saved signal once, only in the EU 433.05-434.79 MHz band at about 3 mW, AM only, max 5 s; Alerts: the dolphin says so when a watched saved signal is received again; one receiver shared with Sensors that hops between the frequencies of the ticked signals, any AM signal the CC1101 receives), Spectrum (Wi-Spy) |
 | GPS | Wardriving, Satellites |
 | Media | Internet radio, Camera, Voice recorder, Walkie Talkie, TV Media Box |
-| Tools | Serial terminal (USB serial devices; ESP32 firmware: Marauder, your own `.bin` files from `~/Firmware`, backups) |
+| Tools | Flipper remote (a Flipper Zero on USB: its screen and buttons), Serial terminal (USB serial devices; ESP32 firmware: Marauder, your own `.bin` files from `~/Firmware`, backups) |
 
 **Dolphin** - the advisor from Flipper One's Figma design: a talking dolphin
 portrait with a speech bubble. It greets you and gives a tip the first time an

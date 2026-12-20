@@ -13,10 +13,10 @@
 var SpectrumScene = (function() {
     var SAMPLES = 83, START_MHZ = 2400, COL_W = 3, PLOT_X = 4;
     var PLOT_W  = SAMPLES * COL_W;
-    var READ_Y  = 13;
-    var SPEC_Y  = 27, SPEC_H = 44, SPEC_BASE = SPEC_Y + SPEC_H;
+    var READ_Y  = 30;
+    var SPEC_Y  = 43, SPEC_H = 34, SPEC_BASE = SPEC_Y + SPEC_H;
     var RULER_Y = SPEC_BASE + 1;
-    var FALL_Y  = 85, FALL_H = 44;
+    var FALL_Y  = 91, FALL_H = 38;
     var MIN_DB  = -98, MAX_DB = -40;
     var STALE_MS = 3000;
 
@@ -133,11 +133,12 @@ var SpectrumScene = (function() {
         var ctx = canvas.ctx, F = HaxrcorpFont16, i, x;
         canvas.clear('#ffab3d');
         UI.drawStatusBar(canvas, '');
+        UI.drawAppTitle(canvas, Icons.testing || null, 'Spectrum (Wi-Spy)', this._holdBtn.toggled ? 'HOLD' : '');
 
         var live = this._sweep && (this._holdBtn.toggled || Date.now() - this._lastAt < STALE_MS);
         if (!live) {
             var msg = this._sweep ? 'No data from Wi-Spy' : this._message;
-            F.draw(ctx, msg, Math.floor((canvas.w - F.textWidth(msg)) / 2), 62, '#000');
+            F.draw(ctx, msg, Math.floor((canvas.w - F.textWidth(msg)) / 2), 70, '#000');
             return;
         }
 

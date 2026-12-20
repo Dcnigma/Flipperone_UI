@@ -144,11 +144,19 @@ var FlipperRemoteScene = (function() {
         canvas.clear('#ffab3d');
         UI.drawStatusBar(canvas, '');
         if (!this._live) {
-            centred(this._message, 56, '#000');
-            if (/No Flipper/.test(this._message)) centred('Connect it with a USB data cable', 72, '#000');
+            // Until the Flipper's screen shows (it then fills the whole page).
+            UI.drawAppTitle(canvas, ICON, 'Flipper remote');
+            centred(this._message, 62, '#000');
+            if (/No Flipper/.test(this._message)) centred('Connect it with a USB data cable', 78, '#000');
             return;
         }
-        centred(this._name + '   L1 = close', 0, '#ffab3d');
+        // The Flipper's screen at double size fills all but the top 14 px:
+        // there the grey title bar, in place of the status bar.
+        canvas.drawRect(0, 0, canvas.w, SCREEN_Y, '#D9D9D9');
+        canvas.drawSprite(ICON, 2, 0, '#000');
+        Born2bSportyV2Medium.draw(ctx, 'Flipper remote', 18, 1, '#000');
+        var info = this._name + '  L1 = close';
+        F.draw(ctx, info, canvas.w - 4 - F.textWidth(info), 1, '#000');
         Touch.add(0, 0, canvas.w, SCREEN_Y, 'esc');   // the status bar would send Back to the Flipper
         ctx.imageSmoothingEnabled = false;
         ctx.drawImage(this._screen, 0, SCREEN_Y, W * 2, H * 2);

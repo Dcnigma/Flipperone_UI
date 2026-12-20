@@ -10,7 +10,7 @@
  */
 var WofScene = (function() {
     var POLL_MS = 1000, ALERT_MS = 15000;
-    var LIST_Y = 41, ROW_H = 14, ROWS = 6, DETAIL_H = 13;
+    var LIST_Y = 46, ROW_H = 13, ROWS = 6, DETAIL_H = 11;
     var SAME_ALERT_MS = 60000;   // a pause shorter than this is one attack
     var COLORS = { W: 'White', B: 'Black', T: 'Transparent', SPF: 'Spoofed?', UNK: 'Unknown' };
     var ATTACKS = [
@@ -174,19 +174,19 @@ var WofScene = (function() {
 
         canvas.clear('#ffab3d');
         UI.drawStatusBar(canvas, '');
-        if (this._error || !s) { centred(this._error, 62); return; }
+        // The grey title bar: how many Flippers are here, how many ever.
+        var online = s && !this._error ? s.flippers.filter(function(f) { return f.online; }).length : 0;
+        UI.drawAppTitle(canvas, ICON, 'Wall of Flippers', s && !this._error ? online + ' here, ' + s.flippers.length + ' seen' : '');
+        if (this._error || !s) { centred(this._error, 70); return; }
 
-        var online = s.flippers.filter(function(f) { return f.online; }).length;
-        text('Flippers here: ' + online, 4, 13);
-        right('Ever seen: ' + s.flippers.length, 252, 13);
         var alert = alerts[0];
         if (alert && Date.now() - alert.last < ALERT_MS) {
-            canvas.drawRect(0, 25, canvas.w, 14, '#000');
-            centred(/spam|Fake/.test(alert.text) ? 'ATTACK: ' + alert.text : alert.text, 25, '#ffab3d');
+            canvas.drawRect(0, 30, canvas.w, 14, '#000');
+            centred(/spam|Fake/.test(alert.text) ? 'ATTACK: ' + alert.text : alert.text, 30, '#ffab3d');
         } else {
-            text(s.error || (s.ready ? 'No Bluetooth attacks' : 'Scanning...'), 4, 25);
-            if (s.ready) right(s.devices + ' BLE devices', 252, 25);
-            canvas.drawHLine(4, 39, 248, '#000');
+            text(s.error || (s.ready ? 'No Bluetooth attacks' : 'Scanning...'), 4, 30);
+            if (s.ready) right(s.devices + ' BLE devices', 252, 30);
+            canvas.drawHLine(4, 44, 248, '#000');
         }
 
         this._renderBody(s, text, right, centred, canvas);

@@ -8,8 +8,8 @@
  */
 var WardriveScene = (function() {
     var POLL_MS = 1000;
-    var LIST_Y = 41, ROW_H = 13, ROWS = 6;
-    var MAP_X = 4, MAP_Y = 41, MAP_W = 248, MAP_H = 86;
+    var LIST_Y = 57, ROW_H = 13, ROWS = 5;
+    var MAP_X = 4, MAP_Y = 57, MAP_W = 248, MAP_H = 71;
 
     var ADAPTERS = [['both', 'Both'], ['usb', 'USB dongle'], ['builtin', 'Built-in']];
 
@@ -147,18 +147,19 @@ var WardriveScene = (function() {
 
         canvas.clear('#ffab3d');
         UI.drawStatusBar(canvas, '');
-        if (this._error || !s) { centred(this._error, 62); return; }
+        // The grey title bar with the log state.
+        UI.drawAppTitle(canvas, ICON, 'Wardriving', this._error || !s ? '' : !s.logging ? 'not logging'
+            : !s.gps.fix ? 'LOG waits for GPS' : s.gps.fix.good ? 'LOG ' + clock(s.seconds) : 'LOG: better GPS');
+        if (this._error || !s) { centred(this._error, 70); return; }
 
-        text(gpsText(s.gps), 4, 13);
-        right(s.gps.fix ? Math.round(s.gps.fix.speed * 3.6) + ' km/h' : '', 252, 13);
-        text('Seen ' + s.seen + '   Saved ' + s.saved + '   Open ' + s.open, 4, 25);
-        right(!s.logging ? 'not logging' : !s.gps.fix ? 'LOG waits for GPS'
-            : s.gps.fix.good ? 'LOG ' + clock(s.seconds) : 'LOG waits for better GPS', 252, 25);
-        canvas.drawHLine(4, 39, 248, '#000');
+        text(gpsText(s.gps), 4, 30);
+        right(s.gps.fix ? Math.round(s.gps.fix.speed * 3.6) + ' km/h' : '', 252, 30);
+        text('Seen ' + s.seen + '   Saved ' + s.saved + '   Open ' + s.open, 4, 42);
+        canvas.drawHLine(4, 55, 248, '#000');
 
         if (this._mapBtn.toggled) this._renderMap(canvas, centred);
-        else if (s.error) centred(s.error, 72);
-        else if (!s.networks.length) centred('Scanning...', 72);
+        else if (s.error) centred(s.error, 80);
+        else if (!s.networks.length) centred('Scanning...', 80);
         else {
             var first = Math.min(this._scroll, Math.max(0, s.networks.length - ROWS));
             s.networks.slice(first, first + ROWS).forEach(function(n, i) {

@@ -392,12 +392,15 @@ var MenuScene = (function() {
         // Grouped, so the list stays short. Every app is in one group.
         var GROUPS = [
             ['Network',  ['Nmap', 'Network traffic', 'Network bridge']],
-            ['Wireless', ['Sub-GHz', 'Sensors', '2.4 GHz scanner', 'Wi-Fi channel', 'Wireless link', 'Wi-Fi monitor', 'Bluetooth', 'Marauder', 'Spectrum (Wi-Spy)', 'Wall of Flippers', 'Flipper remote']],
+            ['Wi-Fi',    ['Wi-Fi monitor', 'Wi-Fi channel', 'Marauder']],
+            ['Bluetooth', ['Bluetooth', 'Wall of Flippers']],
+            ['Wireless', ['Sub-GHz', 'Sensors', '2.4 GHz scanner', 'Spectrum (Wi-Spy)', 'Wireless link']],
             ['GPS',      ['Wardriving', 'Satellites']],
             ['Media',    ['Internet radio', 'Camera', 'Voice recorder', 'Walkie Talkie', 'TV Media Box']],
-            ['Tools',    ['Serial terminal']]
+            ['Tools',    ['Flipper remote', 'Serial terminal']]
         ];
-        var ICONS = { 'Network': Icons.network, 'Wireless': Icons.wifi, 'GPS': SatellitesScene.ICON, 'Media': Icons.media, 'Tools': SerialTerminalScene.ICON };
+        var ICONS = { 'Network': Icons.network, 'Wi-Fi': Icons.wifi, 'Bluetooth': BluetoothScene.ICON, 'Wireless': SubGhzScene.ICON,
+                      'GPS': SatellitesScene.ICON, 'Media': Icons.media, 'Tools': SerialTerminalScene.ICON };
 
         function group(title, names) {
             names = names.filter(function(n) { return order.indexOf(n) >= 0; });
