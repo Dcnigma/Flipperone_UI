@@ -1,5 +1,5 @@
 var DesktopScene = (function() {
-    var VIEWS = ['tube', 'jar', 'network'];   // home views, left/right cycles
+    var VIEWS = ['tube', 'dash', 'network'];   // home views, left/right cycles
     var BATTERY_TEMP_POLL_MS = 5000;
     // Display name — picked up by main.js → getSceneName so the App
     // Switcher's title bar shows "Desktop" when Tab is pressed here.
@@ -41,7 +41,7 @@ var DesktopScene = (function() {
         // Home view: 'jar' (the Figma "Linux home screen idea": clock and
         // the dolphin in a glass jar) or 'network' (the cards below).
         // Left/right switches; the choice is kept.
-        // Home views: tube (the Figma linux_desktop_v04.3, default), jar (v002), network.
+        // Home views: tube (Figma linux_desktop_v04.3, default), dash (the CCTV dashboard), network (v002).
         var saved = localStorage.getItem('home.view2');
         this.view = VIEWS.indexOf(saved) >= 0 ? saved : 'tube';
         // From /api/system/stats: CPU busy %, memory in use %, uptime in s.
@@ -174,6 +174,10 @@ var DesktopScene = (function() {
             self.mem = typeof d.mem === 'number' ? d.mem : null;
             self.uptime = typeof d.uptime === 'number' ? d.uptime : null;
             self.net = typeof d.net === 'number' ? d.net : null;
+            self.sys = d;
+            if (typeof d.load === 'number') {
+                self.loadHist = (self.loadHist || []).concat([d.load]).slice(-DASH_HIST);
+            }
             if (self.view !== 'network' && window.requestRender) window.requestRender();
         }).catch(function() {});
         fetch('/api/passport', { cache: 'no-store' }).then(function(r) { return r.json(); }).then(function(d) {
@@ -300,7 +304,7 @@ var DesktopScene = (function() {
         }, 450);
         // The tube: the dolphin's animation, 270 ms a frame (its GIF: 180).
         this._tubeTimer = setInterval(function() {
-            if (self.view === 'tube' && window.requestRender) window.requestRender();
+            if ((self.view === 'tube' || self.view === 'dash') && window.requestRender) window.requestRender();
         }, TUBE.ms);
     };
     DesktopScene.prototype.exit = function() {
@@ -486,8 +490,8 @@ var DesktopScene = (function() {
     };
 
     DesktopScene.prototype.render = function(canvas) {
-        if (this.view === 'tube') {
-            this._renderTube(canvas);
+        if (this.view === 'tube' || this.view === 'dash') {
+            if (this.view === 'tube') this._renderTube(canvas); else this._renderDash(canvas);
             this.menuBtn.render(canvas);
             var tbt = this._targetBtn();
             if (tbt) tbt.render(canvas);
@@ -844,6 +848,135 @@ var DesktopScene = (function() {
         var name = [this.dolphinName, (this.hostnameRaw || '').split('-')[0]].filter(Boolean).join('  ');
         if (name) F.draw(ctx, name, 204 - F.textWidth(name), 120, '#000');
     };
+
+    // ── The dashboard (Figma flipctl_control_pannel_dashboard_cctv_005) ──
+    // CPU with a load graph, RAM and disk bars, network, and a black bar
+    // with the uptime and the time; our own status bar on top in place of
+    // the design's name bar (the name sits in the middle of it).
+    var DASH_HIST = 36;               // load samples in the graph (5 s each: 3 min)
+    var DASH_ICONS = {
+        globe: Icons.fromRows(['....###....', '..##.#.##..', '.#..#.#..#.', '.#..#.#..#.', '###########', '#...#.#...#',
+                               '#...#.#...#', '###########', '.#..#.#..#.', '.#..#.#..#.', '..##.#.##..', '....###....']),
+        disk:  Icons.fromRows(['##########', '#........#', '#..####..#', '#.#....#.#', '#.#.##.#.#', '#.#.##.#.#',
+                               '#.#....#.#', '#..####..#', '#.......##', '##########'])
+    };
+    function bytesGB(b) { return (b / 1073741824).toFixed(b < 1e10 ? 1 : 0); }
+    function line(canvas, x0, y0, x1, y1, color) {
+        var dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, e = dx + dy;
+        for (;;) {
+            canvas.drawRect(x0, y0, 1, 1, color);
+            if (x0 === x1 && y0 === y1) return;
+            var e2 = 2 * e;
+            if (e2 >= dy) { e += dy; x0 += sx; }
+            if (e2 <= dx) { e += dx; y0 += sy; }
+        }
+    }
+    // A bar with a black part for what is used and the numbers on it: amber
+    // on the black part, black on the rest (as in the design).
+    function usageBar(canvas, x, y, w, h, used, total, text) {
+        var ctx = canvas.ctx, F = HaxrcorpFont16, AMB = '#ffab3d';
+        canvas.drawRect(x + 1, y, w - 2, 1, '#000'); canvas.drawRect(x + 1, y + h - 1, w - 2, 1, '#000');
+        canvas.drawRect(x, y + 1, 1, h - 2, '#000'); canvas.drawRect(x + w - 1, y + 1, 1, h - 2, '#000');
+        var fill = total ? Math.round((w - 2) * Math.min(1, used / total)) : 0;
+        if (fill) canvas.drawRect(x + 1, y + 1, fill, h - 2, '#000');
+        var tx = x + Math.round((w - F.textWidth(text)) / 2), ty = y + Math.round((h - 11) / 2) - 1;
+        F.draw(ctx, text, tx, ty, '#000');
+        ctx.save(); ctx.beginPath(); ctx.rect(x + 1, y + 1, fill, h - 2); ctx.clip();
+        F.draw(ctx, text, tx, ty, AMB);
+        ctx.restore();
+    }
+    function labelValue(canvas, label, value, x, y) {
+        var F = HaxrcorpFont16;
+        F.draw(canvas.ctx, label, x, y, '#6D6D6D');
+        F.draw(canvas.ctx, value, x + F.textWidth(label) + 2, y, '#000');
+    }
+    function degrees(canvas, v, x, y, color) {
+        var F = HaxrcorpFont16, t = v.toFixed(1);
+        F.draw(canvas.ctx, t, x, y, color);
+        x += F.textWidth(t) + 1;
+        canvas.drawSprite(Icons.degree_symbol, x, y + 2, color);
+        F.draw(canvas.ctx, 'C', x + Icons.degree_symbol.w + 1, y, color);
+    }
+
+    DesktopScene.prototype._renderDash = function(canvas) {
+        var F = HaxrcorpFont16, B = Born2bSportyV2Medium, ctx = canvas.ctx;
+        var GREY = '#6D6D6D', RULE = '#ffd08f', s = this.sys || {};
+        canvas.clear('#ffab3d');
+        UI.drawStatusBar(canvas, '');
+        var host = (this.hostnameRaw || '').toUpperCase();
+        if (host) F.draw(ctx, host, Math.round((canvas.w - F.textWidth(host)) / 2), 1, '#ffab3d');
+
+        // CPU: name, clock and cores; load with its graph; temperature.
+        B.draw(ctx, 'CPU', 2, 13, '#000');
+        var cpu = [s.cpu, s.ghz ? s.ghz + 'GHz' : '', s.cores ? s.cores + 'x cores' : ''].filter(Boolean).join(' ');
+        F.draw(ctx, cpu, 4 + B.textWidth('CPU'), 15, '#000');
+        canvas.drawSprite(Icons.cpu_15px, 2, 27, '#000');
+        labelValue(canvas, 'LOAD:', this.load === null ? '--' : this.load + '%', 20, 29);
+        var GX = 70, GW = 118, GY = 29, GH = 11;
+        for (var r = 0; r < GH; r += 3) canvas.drawRect(GX, GY + r, GW, 1, RULE);
+        var h = this.loadHist || [];
+        for (var i = 1; i < h.length; i++) {
+            var x0 = GX + Math.round((i - 1) * (GW - 1) / (DASH_HIST - 1)), x1 = GX + Math.round(i * (GW - 1) / (DASH_HIST - 1));
+            line(canvas, x0, GY + GH - 1 - Math.round(h[i - 1] * (GH - 1) / 100), x1, GY + GH - 1 - Math.round(h[i] * (GH - 1) / 100), '#000');
+        }
+        thermometer(canvas, 194, 16);
+        F.draw(ctx, 'CPU Temp', 204, 13, GREY);
+        if (this.cpuTempC !== null) degrees(canvas, this.cpuTempC, 204, 27, '#000');
+        else F.draw(ctx, '--', 204, 27, '#000');
+        canvas.drawRect(0, 44, canvas.w, 1, RULE);
+
+        // RAM and disk.
+        B.draw(ctx, 'RAM', 2, 44, '#000');
+        ramIcon(canvas, 2, 58);
+        usageBar(canvas, 19, 58, 80, 14, s.memUsed, s.memTotal,
+            s.memTotal ? bytesGB(s.memUsed) + '/' + bytesGB(s.memTotal) + 'GB' : '--');
+        canvas.drawRect(104, 48, 1, 24, RULE);
+        B.draw(ctx, 'DISK', 108, 44, '#000');
+        canvas.drawSprite(DASH_ICONS.disk, 108, 60, '#000');
+        usageBar(canvas, 121, 58, 66, 14, s.diskUsed, s.diskTotal,
+            s.diskTotal ? bytesGB(s.diskUsed) + '/' + bytesGB(s.diskTotal) + 'GB' : '--');
+        labelValue(canvas, 'R:', rate(s.diskRead), 191, 54);
+        labelValue(canvas, 'W:', rate(s.diskWrite), 191, 64);
+        canvas.drawRect(0, 76, canvas.w, 1, RULE);
+
+        // Network: down and up, the link, its addresses.
+        B.draw(ctx, 'NETWORK', 2, 76, '#000');
+        canvas.drawSprite(DASH_ICONS.globe, 2, 93, '#000');
+        canvas.drawSprite(Icons.arrow_down, 17, 91, GREY);
+        F.draw(ctx, rate(s.rx), 24, 89, '#000');
+        canvas.drawSprite(Icons.arrow_up, 17, 101, GREY);
+        F.draw(ctx, rate(s.tx), 24, 99, '#000');
+        var links = this.ethList.concat(this.wifi ? [this.wifi] : []).filter(function(l) { return l.ip4; });
+        var link = links.filter(function(l) { return s.iface && l.name.toLowerCase() === s.iface; })[0] || links[0];
+        var NX = 80;
+        if (link) {
+            var head = link.name.toUpperCase() + (s.linkMbps && s.iface === link.name.toLowerCase()
+                ? ' ' + (s.linkMbps >= 1000 ? s.linkMbps / 1000 + 'Gbps' : s.linkMbps + 'Mbps') : '');
+            F.draw(ctx, head, NX, 78, '#000');
+            F.draw(ctx, link.ip4, NX, 88, '#000');
+            if (link.ip6) {
+                if (NX + F.textWidth(link.ip6) <= canvas.w - 2) F.draw(ctx, link.ip6, NX, 98, '#000');
+                else drawTiny(canvas, link.ip6, NX, 101, '#000');
+            }
+        } else {
+            F.draw(ctx, 'offline', NX, 78, GREY);
+        }
+
+        // The black bar: uptime, day, date and the time.
+        canvas.drawRect(0, 111, canvas.w, 13, '#000');
+        labelValueOn(canvas, 'Uptime:', upText(this.uptime), 3, 112);
+        var now = new Date(), p2 = function(n) { return ('0' + n).slice(-2); };
+        var clock = p2(now.getHours()) + ':' + p2(now.getMinutes()) + ':' + p2(now.getSeconds());
+        var day = DAYS[now.getDay()] + '. ' + MONTHS[now.getMonth()] + '. ' + now.getDate() + ' ';
+        var cx = canvas.w - 3 - F.textWidth(clock);
+        F.draw(ctx, clock, cx, 112, '#ffab3d');
+        F.draw(ctx, day, cx - 3 - F.textWidth(day), 112, '#8c8c8c');
+    };
+    function labelValueOn(canvas, label, value, x, y) {
+        var F = HaxrcorpFont16;
+        F.draw(canvas.ctx, label, x, y, '#8c8c8c');
+        F.draw(canvas.ctx, value, x + F.textWidth(label) + 2, y, '#ffab3d');
+    }
 
     var DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

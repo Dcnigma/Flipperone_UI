@@ -37,9 +37,64 @@ function systemStats() {
         if (lastNet && nowMs > lastNet.at && bytes >= lastNet.bytes) net = Math.round((bytes - lastNet.bytes) * 1000 / (nowMs - lastNet.at));
         lastNet = { bytes: bytes, at: nowMs };
     } catch (e) {}
-    return { load: load, mem: Math.round(100 * (total - free) / total), uptime: Math.round(os.uptime()), net: net };
+    var out = { load: load, mem: Math.round(100 * (total - free) / total), uptime: Math.round(os.uptime()), net: net,
+                memUsed: total - free, memTotal: total };
+    dashStats(out);
+    return out;
 }
 var lastNet = null;
+
+// More for the home dashboard: CPU, disk, in/out speeds, the main link.
+var lastDash = null, cpuName = null;
+function readNum(f) { try { return Number(fs.readFileSync(f, 'utf8').trim()); } catch (e) { return null; } }
+function dashStats(out) {
+    if (cpuName === null) {
+        cpuName = '';
+        try {
+            var m = /^Model\s*:\s*(.+)$/m.exec(fs.readFileSync('/proc/cpuinfo', 'utf8'));
+            cpuName = m ? m[1].replace(/^Raspberry\s+/, '').replace(/\s+Rev\s+[\d.]+$/, '') : '';
+        } catch (e) {}
+        if (!cpuName) cpuName = ((os.cpus()[0] || {}).model || '').replace(/\(R\)|\(TM\)|CPU|@.*$/g, '').replace(/\s+/g, ' ').trim();
+    }
+    out.cpu = cpuName;
+    out.cores = os.cpus().length;
+    var khz = readNum('/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq');
+    out.ghz = khz ? Math.round(khz / 1e5) / 10 : null;
+    try {
+        var st = fs.statfsSync('/');
+        out.diskTotal = st.blocks * st.bsize;
+        out.diskUsed = (st.blocks - st.bfree) * st.bsize;
+    } catch (e) {}
+    var now = Date.now(), cur = { at: now, rd: 0, wr: 0, rx: 0, tx: 0 };
+    try {
+        fs.readFileSync('/proc/diskstats', 'utf8').split('\n').forEach(function(line) {
+            var f = line.trim().split(/\s+/);
+            if (/^(mmcblk\d+|sd[a-z]+|nvme\d+n\d+|vd[a-z]+)$/.test(f[2])) { cur.rd += Number(f[5]) * 512; cur.wr += Number(f[9]) * 512; }
+        });
+    } catch (e) {}
+    try {
+        fs.readFileSync('/proc/net/dev', 'utf8').split('\n').slice(2).forEach(function(line) {
+            var m = /^\s*([^:]+):\s*(\d+)(?:\s+\d+){7}\s+(\d+)/.exec(line);
+            if (m && m[1] !== 'lo') { cur.rx += Number(m[2]); cur.tx += Number(m[3]); }
+        });
+    } catch (e) {}
+    if (lastDash && now > lastDash.at) {
+        var per = function(k) { return cur[k] >= lastDash[k] ? Math.round((cur[k] - lastDash[k]) * 1000 / (now - lastDash.at)) : null; };
+        out.diskRead = per('rd'); out.diskWrite = per('wr'); out.rx = per('rx'); out.tx = per('tx');
+    }
+    lastDash = cur;
+    // The link of the default route, and its speed when it has one (cables do).
+    try {
+        var r = fs.readFileSync('/proc/net/route', 'utf8').split('\n').slice(1).map(function(l) { return l.split('\t'); })
+            .filter(function(f) { return f[1] === '00000000'; })
+            .sort(function(a, b) { return Number(a[6]) - Number(b[6]); })[0];
+        if (r) {
+            out.iface = r[0];
+            var sp = readNum('/sys/class/net/' + r[0] + '/speed');
+            out.linkMbps = sp && sp > 0 ? sp : null;
+        }
+    } catch (e) {}
+}
 var path = require('path');
 var crypto = require('crypto');
 var util = require('util');

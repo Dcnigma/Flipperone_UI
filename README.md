@@ -13,10 +13,10 @@ Flipper One UI or the Kali desktop.
 
 | | |
 |:-:|:-:|
-| ![Home screen](docs/screenshots/home.png) | ![Home screen, jar view](docs/screenshots/home_jar.png) |
-| Home screen: the dolphin swimming in a glass tube | Left/right: the dolphin in a glass jar |
-| ![The dolphin reports](docs/screenshots/dolphin.png) | |
-| Tap the dolphin: it says how the Pi is doing | |
+| ![Home screen](docs/screenshots/home.png) | ![Home screen, dashboard](docs/screenshots/home_dashboard.png) |
+| Home screen: the dolphin swimming in a glass tube | Right: the dashboard, CPU, RAM, disk and network |
+| ![Home screen, network](docs/screenshots/home_network.png) | ![The dolphin reports](docs/screenshots/dolphin.png) |
+| Right again: temperature, power, target, name and every link | Tap the dolphin: it says how the Pi is doing |
 | ![Main menu](docs/screenshots/menu.png) | ![Boot menu](docs/screenshots/boot_menu.png) |
 | Main menu | Boot menu: Kali desktop, Flipper One UI, Router and the other systems |
 | ![Apps](docs/screenshots/apps.png) | ![Wireless apps](docs/screenshots/wireless.png) |
@@ -147,9 +147,10 @@ swimming in a glass tube (own drawings in `assets/home`, amber at twice the
 screen grid), a tall clock, day and date, address and interface, and six
 readings: memory (or battery temperature), CPU temperature, load, power, network
 speed and uptime. Tap the tube and the dolphin says how the device is doing.
-Left/right switches to the older jar view (v002: the dolphin floating in a glass
-jar with lines to the readings) and to the network view (every link with its
-IPv4 and IPv6). Numbers from `/api/system/stats`; the jar is cut
+Left/right switches to the dashboard (Figma "control panel dashboard": CPU with
+a load graph, RAM and disk bars, disk and network speeds, the link with its
+speed and addresses, uptime and the time) and to the network view (v002: every
+link with its IPv4 and IPv6). Numbers from `/api/system/stats`; the jar is cut
 from the Figma mockup by `fake-flipctl2/jar-to-js.py` into `js/jar_sprites.js`.
 
 **Files** - two panes for copying and moving, rename, delete, new folder, a

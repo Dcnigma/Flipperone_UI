@@ -1902,7 +1902,7 @@ var Icons = (function() {
     function fromRows(rows) {
         var d = [];
         rows.forEach(function(r) {
-            var bits = r.replace(/[^#]/g, '0').replace(/#/g, '1') + '00';
+            var bits = (r.replace(/[^#]/g, '0').replace(/#/g, '1') + '0000000000000000').slice(0, 16);
             d.push(parseInt(bits.slice(0, 8), 2), parseInt(bits.slice(8, 16), 2));
         });
         return fromBits({ w: 14, h: rows.length, d: d });
